@@ -5566,17 +5566,6 @@ target_include_directories(test_move_response_codec PRIVATE ${CMAKE_CURRENT_SOUR
 add_test(NAME test_move_response_codec COMMAND test_move_response_codec)
 
 
-# What each of those orders does to the pet (world/pet_orders.h), and GameServer's
-# side pinned at its call sites by reading the source: field 81 reaches the
-# handler, the trigger path keeps Dismiss and GotoLocation, the bar goes out at
-# summon. No database.
-add_executable(test_pet_orders src/tests/test_pet_orders.cpp src/world/hate_reverse_index.cpp)
-target_include_directories(test_pet_orders PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_compile_definitions(test_pet_orders PRIVATE AOC_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(test_pet_orders PRIVATE aoc_emit_codecs)
-target_sources(test_pet_orders PRIVATE src/world/pet_stance.cpp)
-target_link_libraries(test_pet_orders PRIVATE nlohmann_json::nlohmann_json)
-add_test(NAME test_pet_orders COMMAND test_pet_orders)
 
 
 

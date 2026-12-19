@@ -193,13 +193,13 @@ int main() {
                        "walk_zone_recursion walks the hostile players"), "hostile_players_in("));
     assert(has(between(combat, "void GameServer::walk_recursion(", "bool GameServer::recursion_allows(",
                        "walk_recursion holds the hostile players"), "held_players"));
-    // Grapple's teleport hit pulls the player and arms the shared client hold
-    // when the silence window refuses a still target, so a running or airborne
-    // victim is not rubber-banded back.
+    // Grapple's teleport hit pulls the player via combat displacement (MOVE_Falling,
+    // matching displace_struck), not a streaming shrine MOVE_None / Stage::Hold (#2056).
     const auto pull = between(combat, "void GameServer::pull_player(", "void GameServer::land_on_player(",
                               "pull_player exists");
-    assert(has(pull, "teleport_player("));
-    assert(has(pull, "victim.teleport.emplace"));
+    assert(has(pull, "PlayerTeleport::displaced("));
+    assert(!has(pull, "teleport_player("));
+    assert(!has(pull, "victim.teleport.emplace"));
     // A pulled player's floor is looked for within the bound a pulled creature's is
     // (`kInFrontOfInstigatorFloorSearchCm`, world/npc_teleport.h), not within a bare 300.0.
     assert(has(pull, "/*agent=*/{}, aoc::world::kInFrontOfInstigatorFloorSearchCm, false);"));

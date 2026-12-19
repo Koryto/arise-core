@@ -3,6 +3,15 @@
 namespace aoc::world {
 namespace {
 
+PopulationFilter make_new_aela_0_to_2_fallback() {
+    PopulationFilter f;
+    f.name = "NewAela_is_Levels_0_to_2";
+    f.nodes = {SephillionGatePolicy::kNewAelaNodeId};
+    f.node_level_min = 0;
+    f.node_level_max = 2;
+    return f;
+}
+
 PopulationFilter make_new_aela_3_to_6_fallback() {
     PopulationFilter f;
     f.name = "NewAela_is_Levels_3_to_6";
@@ -45,6 +54,32 @@ bool SephillionGatePolicy::gate_ungated_ashen_haunt(const NpcPlacement& placemen
     return gates.add_row_gate(placement.id, kNewAelaLevels3To6FilterId, filter);
 }
 
+size_t SephillionGatePolicy::gate_slot_alternatives(const std::vector<MonsterPopulation::Alternative>& alternatives,
+                                                    PopulationGates& gates, size_t* gated_siblings) {
+    size_t gated_haunts = 0;
+    bool has_gated_sephillion_haunt = false;
+    for (const auto& alt : alternatives) {
+        if (gate_ungated_ashen_haunt(alt.placement, gates)) ++gated_haunts;
+        if (!alt.placement.id.empty() && is_sephillion_district_region(alt.placement.region) &&
+            is_ashen_haunt(alt.placement) && gates.gates(alt.placement.id)) {
+            has_gated_sephillion_haunt = true;
+        }
+    }
+    if (!has_gated_sephillion_haunt) return gated_haunts;
+
+    const PopulationFilter* existing = gates.find_filter(kNewAelaLevels0To2FilterId);
+    const PopulationFilter low_tier = existing ? *existing : make_new_aela_0_to_2_fallback();
+    for (const auto& alt : alternatives) {
+        const auto& p = alt.placement;
+        if (p.id.empty() || !is_sephillion_district_region(p.region) || is_ashen_haunt(p)) continue;
+        if (gates.gates(p.id)) continue;
+        if (gates.add_row_gate(p.id, kNewAelaLevels0To2FilterId, low_tier) && gated_siblings) {
+            ++(*gated_siblings);
+        }
+    }
+    return gated_haunts;
+}
+
 SephillionGatePolicy::Result SephillionGatePolicy::apply(const MonsterPopulation& population, PopulationGates& gates) {
     Result out;
     out.normalized_filters = normalize_tier_filters(gates);
@@ -53,9 +88,7 @@ SephillionGatePolicy::Result SephillionGatePolicy::apply(const MonsterPopulation
     }
     for (const auto& [slot, alternatives] : population.alternatives) {
         (void)slot;
-        for (const auto& alt : alternatives) {
-            if (gate_ungated_ashen_haunt(alt.placement, gates)) ++out.gated_ashen_haunts;
-        }
+        out.gated_ashen_haunts += gate_slot_alternatives(alternatives, gates, &out.gated_mixed_siblings);
     }
     return out;
 }

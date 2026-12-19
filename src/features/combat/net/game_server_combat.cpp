@@ -10337,20 +10337,17 @@ void GameServer::pull_player(ClientState& caster, const std::string& caster_key,
             victim.active_mount && victim.active_mount->ridden)) {
         dismount_mount(victim, victim_key, "pulled by " + caster_key);
     }
-    // The shared client hold (t_2eb92887). A running or airborne victim has
-    // recent movement, so this arms the correction. A still victim is refused
-    // by that silence window; arm the same hold anyway so the next move they
-    // send is answered with the pull, not rubber-banded back to where they were.
-    if (const auto refused = teleport_player(victim_key, to.x_cm, to.y_cm, to.z_cm)) {
-        const auto destination = aoc::net::CharacterPosition{to.x_cm, to.y_cm, to.z_cm};
-        if (!aoc::net::valid_character_position(destination)) return;
-        const auto from = victim.position_current ? *victim.position_current : destination;
-        victim.position_current = destination;
-        victim.teleport.emplace(from, destination, std::nullopt, std::chrono::steady_clock::now());
-        spdlog::info("[Combat] {} pulls {} to ({:.0f}, {:.0f}, {:.0f}); client hold armed ({})",
-                     caster_key, victim_key, to.x_cm, to.y_cm, to.z_cm, *refused);
-        return;
-    }
+    // Combat displacement, not a streaming shrine teleport (#2056): send a single
+    // MOVE_Falling correction (matching displace_struck) so a pulled victim is not
+    // frozen in MOVE_None / Stage::Hold and can immediately break CC or Blink away.
+    const auto destination = aoc::net::CharacterPosition{to.x_cm, to.y_cm, to.z_cm};
+    if (!aoc::net::valid_character_position(destination)) return;
+    const auto from = victim.position_current ? *victim.position_current : destination;
+    victim.teleport = aoc::net::PlayerTeleport::displaced(
+        from, destination, victim.facing_deg, aoc::world::EffectClock::now());
+    victim.position_current = destination;
+    victim.position_logged = destination;
+    victim.fall.reset();
     spdlog::info("[Combat] {} pulls {} to ({:.0f}, {:.0f}, {:.0f})", caster_key, victim_key,
                  to.x_cm, to.y_cm, to.z_cm);
 }

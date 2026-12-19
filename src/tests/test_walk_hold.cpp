@@ -255,6 +255,46 @@ int main() {
         }
     }
 
+    // ---- #2055: a teleport in Guard or Displaced does not hold movement, so WalkHold must release immediately ----
+    //
+    // After an Emberspring respawn releases into MOVE_Falling and enters Stage::Guard, a CC or cast lock catching
+    // the falling pawn in mid-air sends MOVE_None at the +3 m arrival spot. Once that lock ends, Stage::Guard will
+    // never emit MOVE_Falling again — it waits 20 s (`kFallGuard`) for MOVE_Walking. Passing `holds_movement()`
+    // instead of `cs.teleport.has_value()` lets WalkHold immediately release the pawn out of MOVE_None.
+    {
+        const CharacterPosition shrine_from{-1956980.8, 38076.7, 4557.9};
+        const CharacterPosition shrine_air{-1962560.0, 35955.0, 4860.1};
+        const auto never = PlayerTeleport::Clock::time_point{};
+        PlayerTeleport respawn(shrine_from, shrine_air, std::nullopt, t0, /*respawn=*/true);
+        check(respawn.holds_movement(), "Place owns movement");
+        respawn.answer(shrine_from, kNone, false, never, t0);
+        respawn.answer(shrine_air, kNone, true, never, t0 + 500ms);
+        check(respawn.stage() == PlayerTeleport::Stage::Hold && respawn.holds_movement(), "Hold owns movement");
+        respawn.client_ready_to_phase_in();
+        respawn.answer(shrine_air, kNone, true, never, t0 + 600ms);
+        check(respawn.stage() == PlayerTeleport::Stage::Release && respawn.holds_movement(), "Release owns movement");
+        respawn.answer({shrine_air[0], shrine_air[1], shrine_air[2] - 1.0}, kFalling, true, never, t0 + 700ms);
+        check(respawn.stage() == PlayerTeleport::Stage::Guard && !respawn.holds_movement(),
+              "Guard has already released the pawn and does not hold movement");
+
+        WalkHold hold;
+        // Lock catches the pawn during Guard at +3 m and freezes it in MOVE_None.
+        auto out = hear(hold, {move_at(10, kFalling, shrine_air)}, true, t0 + 800ms, respawn.holds_movement(), true, shrine_air);
+        check(corrects(out, 10, true, kNone, shrine_air) && hold.owes_release(), "lock during Guard holds in MOVE_None");
+        // Lock ends 1 s later while Guard is still active (well short of 20 s kFallGuard).
+        respawn.answer(shrine_air, kNone, true, never, t0 + 1800ms);
+        check(respawn.stage() == PlayerTeleport::Stage::Guard && !respawn.holds_movement(), "Guard stays active while frozen");
+        out = hear(hold, {move_at(11, kNone, shrine_air)}, false, t0 + 1800ms, respawn.holds_movement(), true, shrine_air);
+        check(corrects(out, 11, true, kFalling, shrine_air) && hold.releasing(),
+              "WalkHold releases immediately during Guard instead of deadlocking for kFallGuard");
+        out = hear(hold, {move_at(12, kFalling, {shrine_air[0], shrine_air[1], shrine_air[2] - 50.0})},
+                   false, t0 + 1900ms, respawn.holds_movement(), true, shrine_air);
+        check(silent(out) && !hold.owes_release() && !hold.releasing(), "falling move pays WalkHold release");
+
+        auto launch = PlayerTeleport::launched(shrine_air, {1000.0, 0.0, 500.0}, 0.0, 1500ms, t0);
+        check(!launch.holds_movement(), "Displaced does not hold MOVE_None either");
+    }
+
     // ---- A release the client never takes is given up --------------------------------------------------------
     {
         WalkHold hold;
@@ -293,12 +333,16 @@ int main() {
         "R1: the lock is judged once and the walk is held once", std::string(kLock) + " / " + std::string(kHeldWalk));
     pin(receive.find(kLock) < receive.find(kAsk) && receive.find(kAsk) < receive.find(kHeldWalk),
         "R1: the hold is asked after the lock is judged and before the walk is held");
-    // R2: and is given the character's own moves, the lock, where the server believes the player is, and whether a teleport is under way --
-    // now, or at the start of the packet (`teleport_held`: the answer above can end it) -- whether the player is alive, and who it is, as
-    // EmberspringService::answer_teleport_moves works them out.
+    // R2: and is given the character's own moves, the lock, where the server believes the player is, and whether a teleport actively
+    // holds movement (`Place`/`Hold`/`Release`, via `holds_movement()` — NOT `Stage::Guard` or `Stage::Displaced`, which have already
+    // released the pawn and would otherwise deadlock a post-respawn CC lock for `kFallGuard`, #2055) -- whether the player is alive,
+    // and who it is, as EmberspringService::answer_teleport_moves works them out.
+    pin(has(receive, "const bool teleport_holding_before = cs.teleport && cs.teleport->holds_movement();") &&
+            has(receive, "const bool teleport_holding = teleport_holding_before || (cs.teleport && cs.teleport->holds_movement());"),
+        "R2: teleport_holding is gated on holds_movement() before and after answer_teleport_moves");
     const auto call = squash(between(receive, kAsk, ");", "R2: the hold's call"));
-    pin(has(call, "position_moves, hold_walks, cs.position_current, teleport_held || cs.teleport.has_value()"),
-        "R2: the hold is given the moves, the lock, the position and whether a teleport is under way", call);
+    pin(has(call, "position_moves, hold_walks, cs.position_current, teleport_holding"),
+        "R2: the hold is given the moves, the lock, the position and whether a teleport holds movement", call);
     pin(has(call, "!(held_now && held_now->dead)") && has(call, "held_now ? held_now->name : key"),
         "R2: and whether the player is alive and its name, as the teleport service works them out", call);
     // R3: a move is answered by a teleport's correction first, then the hold's, and only then by its ack; one lambda decides what a

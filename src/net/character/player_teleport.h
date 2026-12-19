@@ -297,6 +297,16 @@ public:
 
     Stage stage() const { return stage_; }
     bool finished() const { return stage_ == Stage::Done || stage_ == Stage::Abandoned; }
+    /// Whether this teleport currently owns a `MOVE_None` hold or is emitting the
+    /// release out of it (`Place`, `Hold`, `Release`). Once in `Guard` or
+    /// `Displaced`, the teleport has already released the pawn and will not emit
+    /// another release correction on its own, so a concurrent `WalkHold` must
+    /// release the pawn itself when its lock ends rather than waiting out `kFallGuard`.
+    bool holds_movement() const {
+        return stage_ == Stage::Place || stage_ == Stage::Hold || stage_ == Stage::Release;
+    }
+    /// Whether the client has sent `ServerClientIsReadyToPhaseIn` (pawn field 77).
+    bool phase_in_ready() const { return phase_in_ready_; }
     /// Whether the client's world at the new place may still be loading: from the placing until the pawn, let fall, has stood there (or the teleport was given up). A displacement (a
     /// knockback, a launch) loads nothing. What the client drops onto its own ground is not sent before this ends (`world::crate_opens_for`).
     bool world_may_be_loading() const { return !finished() && stage_ != Stage::Displaced; }
@@ -360,6 +370,7 @@ private:
     bool respawn_ = false;
     bool login_ = false;
     bool rehold_ = false;
+    bool taken_ = false;
     bool phase_in_ready_ = false;
     /// First time `world_ready` was seen true without a break; unset otherwise.
     std::optional<Clock::time_point> ready_since_;

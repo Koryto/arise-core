@@ -195,9 +195,10 @@ inline ClassSpawnOptions summoned_mount_options(const SummonedMount& mount) {
 inline constexpr size_t kMountOpenPieceBits = 7000;
 
 // A summoned mount's open as the packets that carry it: the payload (exports, SerializeNewActor, the parts' blocks) built
-// by `summoned_mount_options` and cut into pieces for `channel`, the first at `first_seq`. `open.opened`,
-// `open.socket` and `open.sprint_ability` are set to `cls`'s, so a later `summoned_mount_options(open)` names the same
-// class and the same Dash. `remote_role` is
+// by `summoned_mount_options` and cut into pieces for `channel`, the first at `first_seq`. `open.opened` and
+// `open.socket` are set to `cls`'s; `open.sprint_ability` defaults to `cls.sprint_ability` only when the caller left it
+// unset, preserving the real mount's Dash under a cosmetic (`FMountCosmeticHelper` copies `DefaultAbilities` from
+// `OriginalMount`, #2069). `remote_role` is
 // SimulatedProxy 1 for a mount that stands there (retail's summon open), AutonomousProxy 2 for one driven at once; the
 // actor's Instigator is `instigator`, the pawn that summoned it (NpcEmitter::summoned_actor_state). Throws what
 // NpcEmitter::build_class_payload and open_pieces throw (std::invalid_argument when the exports cannot be cut).
@@ -218,7 +219,9 @@ inline SummonedMountPayload summoned_mount_payload(SummonedMount& open, const wo
                                                    const protocol::emit::FIntrepidNetworkGUID& instigator) {
     open.opened = &cls;
     open.socket = rider_socket_of(cls);
-    open.sprint_ability = cls.sprint_ability;
+    // Preserve the real mount's sprint ability when dressed as a cosmetic (#2069):
+    // retail FMountCosmeticHelper copies DefaultAbilities from OriginalMount onto the cosmetic actor.
+    if (!open.sprint_ability) open.sprint_ability = cls.sprint_ability;
     const auto options = summoned_mount_options(open);
     std::optional<NpcEmitter::MovementBase> floor_base;
     if (!open.floor.empty())

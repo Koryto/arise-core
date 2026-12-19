@@ -54,6 +54,16 @@ TeleportAnswer PlayerTeleport::answer(const CharacterPosition& reported, uint8_t
             enter(Stage::Abandoned, now);
             return {};
         }
+        // If the client already took the placing once, was only pulled back to
+        // Place by an out-of-order move ahead of 77, and has since sent 77
+        // (`phase_in_ready_`), let it continue into Guard instead of slamming it
+        // back up into MOVE_None.
+        if (taken_ && !rehold_ && !login_ && phase_in_ready_ && may_release
+            && stage_corrections_ > 0 && mode != kMoveNone && reports_new_place(reported)) {
+            enter(Stage::Guard, now);
+            if (!first_release_) first_release_ = now;
+            return guard(reported, mode, now, flying);
+        }
         // The new place, out of MOVE_None, after a placing has gone out: the
         // client took it and has been stood up since -- a revive does that
         // at once (the top of player_teleport.h). Placed again now, not after
@@ -66,6 +76,15 @@ TeleportAnswer PlayerTeleport::answer(const CharacterPosition& reported, uint8_t
             return correct(kMoveNone, now, false);
         return {false, false, 0, false};
     case Stage::Hold: {
+        // The client sent ServerClientIsReadyToPhaseIn (77) and already exited
+        // MOVE_None into MOVE_Falling (or MOVE_Walking) on its own before the
+        // server sent a Release correction. Hand it directly to Guard rather than
+        // slamming it back up into MOVE_None at the arrival point.
+        if (phase_in_ready_ && may_release && !login_ && !rehold_ && mode != kMoveNone) {
+            enter(Stage::Guard, now);
+            if (!first_release_) first_release_ = now;
+            return guard(reported, mode, now, flying);
+        }
         // Out of MOVE_None before it is let fall: stood up while held by a
         // revive -- of a player who died while held, or a respawn's that
         // landed after the placing was taken -- not a client ready to move
@@ -91,6 +110,8 @@ TeleportAnswer PlayerTeleport::answer(const CharacterPosition& reported, uint8_t
         else if (login_)
             release = held >= kLoginHoldMax
                 || (ready_since_ && now - *ready_since_ >= kLoginLayoutSettle);
+        else if (flying)
+            release = phase_in_ready_ || held >= kMinimumHold;   // MOVE_Flying has no gravity and cannot fall through unloaded ground
         else
             release = phase_in_ready_   // the client said it is ready (77): retail lets it fall at once (tank 4483 -> 4486)
                 || (held >= kMinimumHold
@@ -219,6 +240,7 @@ double PlayerTeleport::distance_squared(const CharacterPosition& a, const Charac
 }
 
 void PlayerTeleport::enter(Stage stage, Clock::time_point now) {
+    if (stage == Stage::Hold) taken_ = true;
     stage_ = stage;
     stage_since_ = now;
     stage_corrections_ = 0;

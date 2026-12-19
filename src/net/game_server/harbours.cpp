@@ -282,14 +282,22 @@ bool GameServer::harbour_action_response(ClientState& cs, const std::string& cli
                          harbour_npc_words(*npc), Codec::type_name(type), switch_name);
             return false;
         }
+        // Offer the harbour's warehouse BEFORE sending 283: UCaravanMenu is shared with the
+        // Caravan Master and its Storage button immediately prefetches 1012/158/814 (#2076).
+        const bool storage = caravan_master_offer_storage(client_key, here->node);
         const auto parameters = Codec::window_parameters(here->node, type);
+        if (type == Codec::kBoat) cs.boats.window_node = here->node;
         if (!send_controller_rpc(cs, cs.addr, client_key, Codec::kClientShowStabledVehicleWindow, parameters)) {
+            if (type == Codec::kBoat) cs.boats.window_node = 0;
+            if (storage)
+                if (auto* w = warehouse()) w->withdraw(client_key);
             spdlog::warn("[Harbour] The {} window could not be sent to {}", Codec::type_name(type), who);
             return false;
         }
         spdlog::info("[Harbour] {} opens the {} window at {} (ClientShowStabledVehicleWindow {}, node {:#x}, {}, {} "
-                     "bits)", who, type == Codec::kBoat ? "Harbormaster" : "Caravansary", here->display_name,
-                     Codec::kClientShowStabledVehicleWindow, here->node, Codec::type_name(type), parameters.bit_pos());
+                     "bits; storage {})", who, type == Codec::kBoat ? "Harbormaster" : "Caravansary", here->display_name,
+                     Codec::kClientShowStabledVehicleWindow, here->node, Codec::type_name(type), parameters.bit_pos(),
+                     storage ? "offered" : "unavailable");
         return true;
     };
     if (outcome.response == catalog.action_response("harbor_master_window"))

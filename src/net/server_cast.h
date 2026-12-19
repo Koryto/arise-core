@@ -51,6 +51,9 @@ public:
     /// Takes the ability's server-made use out, if one is running.
     std::optional<Ending> take(uint64_t ability_id);
 
+    /// Whether `ability_id` currently has a server-made use tracked for null-montage end.
+    bool has(uint64_t ability_id) const { return running_.count(ability_id) != 0; }
+
     void clear() { running_.clear(); }
 
 private:

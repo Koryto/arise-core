@@ -1226,6 +1226,7 @@ bool GameServer::initialize_monster_population() {
         {
             const size_t normalized = aoc::world::SephillionGatePolicy::normalize_tier_filters(population_gates_);
             size_t gated_haunts = 0;
+            size_t gated_siblings = 0;
             for (const auto& [actor, entry] : population_actors_) {
                 (void)actor;
                 if (aoc::world::SephillionGatePolicy::gate_ungated_ashen_haunt(entry.placement, population_gates_))
@@ -1238,15 +1239,14 @@ bool GameServer::initialize_monster_population() {
             }
             for (const auto& [slot, alts] : candidate.alternatives) {
                 (void)slot;
-                for (const auto& alt : alts) {
-                    if (aoc::world::SephillionGatePolicy::gate_ungated_ashen_haunt(alt.placement, population_gates_))
-                        ++gated_haunts;
-                }
+                gated_haunts += aoc::world::SephillionGatePolicy::gate_slot_alternatives(
+                    alts, population_gates_, &gated_siblings);
             }
-            if (normalized || gated_haunts) {
-                spdlog::info("[Population] Sephillion gate policy (#1938): normalized {} overlapping New Aela tier "
-                             "filter(s) and gated {} ungated Sephillion Ashen Haunt row(s)",
-                             normalized, gated_haunts);
+            if (normalized || gated_haunts || gated_siblings) {
+                spdlog::info("[Population] Sephillion gate policy (#1938/#2054): normalized {} overlapping New Aela tier "
+                             "filter(s), gated {} ungated Sephillion Ashen Haunt row(s), and bound {} mixed-slot sibling(s) "
+                             "to NewAela_is_Levels_0_to_2",
+                             normalized, gated_haunts, gated_siblings);
             }
         }
         for (const auto& [twin, source] : hunting_mix.twins) population_gates_.share(twin, source);

@@ -322,14 +322,19 @@ bool GameServer::boats_open_harbour_window(ClientState& cs, const std::string& c
     using aoc::protocol::emit::StabledVehicleWindowCodec;
     const auto state = character_states_.snapshot(client_key);
     const std::string who = state ? state->identity.name : client_key;
+    // Offer the harbour's warehouse BEFORE sending 283 so UCaravanMenu's Storage button works (#2076).
+    const bool storage = caravan_master_offer_storage(client_key, harbor.node_id);
     cs.boats.window_node = harbor.node_id;
     if (!send_controller_rpc(cs, cs.addr, client_key, StabledVehicleWindowCodec::kClientShowStabledVehicleWindow,
                              StabledVehicleWindowCodec::window_parameters(harbor.node_id, StabledVehicleWindowCodec::kBoat))) {
+        cs.boats.window_node = 0;
+        if (storage)
+            if (auto* w = warehouse()) w->withdraw(client_key);
         spdlog::warn("[Harbour] The Harbor Master window of {} could not be sent to {}", harbor.display, who);
         return false;
     }
-    spdlog::info("[Harbour] {} opens the Harbor Master window at {} ({:#x}): {}", who, harbor.display, harbor.node_id,
-                 why);
+    spdlog::info("[Harbour] {} opens the Harbor Master window at {} ({:#x}): {} (storage {})", who, harbor.display, harbor.node_id,
+                 why, storage ? "offered" : "unavailable");
     return true;
 }
 

@@ -172,9 +172,10 @@ struct MountClass {
     // answers. Seven of the 149 are `MountAbility_Sprint_AllowSwimming`, the
     // Dash a swimming mount can use; a class the file names none for (the
     // Ancients Leader, the three ships) keeps plain Sprint, which is what
-    // every mount was sent before the record was read. The class's and not
-    // the item's: a mount dressed as a cosmetic's class is that class's actor,
-    // with that class's AbilityComponent.
+    // every mount was sent before the record was read. When dressed as a
+    // cosmetic, retail FMountCosmeticHelper copies DefaultAbilities from
+    // OriginalMount onto the cosmetic actor, so the summoned mount keeps the
+    // real mount's sprint_ability (#2069).
     uint64_t sprint_ability = kMountAbilitySprint;
     // Uniform CharacterMesh0.RelativeScale3D along the Blueprint chain (`design generator`, 1.0 when
     // inherited/unscaled). AActor::OnRep_AttachmentReplication (protocol-ref) attaches the rider to CharacterMesh0
@@ -359,11 +360,11 @@ private:
 // capability (vfunc +0xbd8) or crate flag (+0x10b9) differs from the
 // mount's ("flight capabilities don't match", "crate capabilities").
 //
-// Everything the summon takes from the class -- the archetype, the
-// component names, the rider's animation and seat, the Dash its
-// AbilityComponent knows -- comes from `opened`; everything it takes from the
-// item -- its id, its instance, its stats, its label and gate -- stays the
-// mount's.
+// Everything the summon takes from the visual class -- the archetype, the
+// component names, the rider's animation and seat -- comes from `opened`;
+// everything it takes from the real mount -- its id, its instance, its stats,
+// its DefaultAbilities Dash (`FMountCosmeticHelper`, #2069), its label and
+// gate -- stays the mount's.
 struct MountDress {
     const MountClass* opened = nullptr;          // what to spawn: the cosmetic's class, or the mount
     const MountCosmetic* cosmetic = nullptr;     // the one that dressed it; null when none did

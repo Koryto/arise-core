@@ -1666,6 +1666,37 @@ bool EffectEngine::take_off(uint64_t actor, const aoc::world::StatusEffect& held
     return true;
 }
 
+void EffectEngine::flush_taken_off(uint64_t actor, Clock::time_point now) {
+    const auto view = world_.view(actor);
+    if (!view) return;
+    std::vector<aoc::world::StatusEffect> taken;
+    for (const auto& on : view->effects) {
+        if (on.removal_completed) continue;
+        if (on.removal_reason == aoc::world::RemovalReason::Expired) continue;
+        if (!on.expires.time_since_epoch().count() || on.expires > now) continue;
+        taken.push_back(on);
+    }
+    if (taken.empty()) return;
+    // Mark completed and clear `moved` BEFORE reverting stats / hiding so a
+    // later `expire()` reap will neither double-undo stats nor double-hide.
+    for (const auto& effect : taken) {
+        auto done = effect;
+        done.moved.clear();
+        done.removal_completed = true;
+        world_.hold_effect(actor, done);
+    }
+    // Same negative-then-positive reversal order as `EffectEngine::expire`.
+    for (const auto& effect : taken)
+        for (const auto& [stat, amount] : effect.moved)
+            if (amount < 0) give_back(actor, stat, amount);
+    for (const auto& effect : taken)
+        for (const auto& [stat, amount] : effect.moved)
+            if (amount > 0) give_back(actor, stat, amount);
+    for (const auto& effect : taken) {
+        if (records_.find(effect.name)) sink_.effect_hidden(actor, effect);
+    }
+}
+
 bool EffectEngine::unkillable(uint64_t actor, Clock::time_point now) const {
     const auto view = world_.view(actor);
     if (!view) return false;
@@ -3577,6 +3608,7 @@ void EffectEngine::visit_hit_removals(const aoc::abilities::EffectHit& fired, ui
 
 void EffectEngine::remove_after_hit(const aoc::abilities::EffectHit& fired, uint64_t actor, Clock::time_point now,
                       const aoc::world::EffectUse* use) {
+    bool removed_any = false;
     visit_hit_removals(fired, actor, now, use, [&](const auto& held, int budget) {
         const int stacks = std::max(1, held.stacks);
         if (stacks > budget) {
@@ -3586,10 +3618,12 @@ void EffectEngine::remove_after_hit(const aoc::abilities::EffectHit& fired, uint
             return true;
         }
         if (!take_off(actor, held, now)) return false;
+        removed_any = true;
         spdlog::info("[Combat] {} takes {} off actor {:#x}", fired.name, held.name, actor);
         spdlog::debug("[Timing] {} removed by {}", held.name, fired.name);
         return true;
     });
+    if (removed_any) flush_taken_off(actor, now);
 }
 
 bool EffectEngine::take_stacks(uint64_t actor, const aoc::world::StatusEffect& held, int stacks,

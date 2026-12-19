@@ -105,7 +105,7 @@ void EmberspringService::client_ready_to_phase_in(ClientState& cs, const std::st
         spdlog::info("[Respawn] {} says it is ready to phase in (77), and is not phased out", client_key);
         return;
     }
-    if (cs.teleport && !cs.teleport->is_login() && !cs.teleport->finished()) {
+    if (cs.teleport && !cs.teleport->is_login() && cs.teleport->holds_movement()) {
         cs.teleport->client_ready_to_phase_in();
         spdlog::info("[Respawn] {} is ready to phase in (77): let fall at its next move, and shown with it", client_key);
         return;
@@ -244,11 +244,16 @@ EmberspringService::TeleportMoves EmberspringService::answer_teleport_moves(
             break;
         case Teleport::Stage::Release:
             spdlog::info("[Teleport] {} let fall after {:.1f} s held{}", who, seconds,
-                         now - cs.level_visibility_at >= Teleport::kStreamingQuiet
-                             ? ", the client having asked for no level for a while"
-                             : ", the longest hold");
+                         teleport.phase_in_ready()
+                             ? ", the client is ready (77)"
+                             : (now - cs.level_visibility_at >= Teleport::kStreamingQuiet
+                                    ? ", the client having asked for no level for a while"
+                                    : ", the longest hold"));
             break;
         case Teleport::Stage::Guard:
+            if (before == Teleport::Stage::Hold || before == Teleport::Stage::Place)
+                spdlog::info("[Teleport] {} left MOVE_None after {:.1f} s held (client ready 77, movement mode {})",
+                             who, seconds, move.movement_mode);
             break;
         case Teleport::Stage::Done:
             if (teleport.guard_spent())
@@ -281,9 +286,12 @@ EmberspringService::TeleportMoves EmberspringService::answer_teleport_moves(
             cs.teleport.reset();
         }
     }
-    // A phase-out with no teleport left to release it (given up, called off, or ended between moves): shown again now, so
-    // the pawn is never left hidden. The usual phase-in rides with the release (`send_move_correction`).
-    if (cs.phased_out && !cs.teleport) phase_in(cs, client_key, "the teleport is over");
+    // A phase-out with no teleport holding the pawn anymore (direct Hold/Place -> Guard
+    // via 77, given up, called off, or ended between moves): shown again now, so the pawn
+    // is never left hidden. When Stage::Release sends reliable 76 MOVE_Falling, the usual
+    // phase-in rides right behind that correction (`send_move_correction`).
+    if (cs.phased_out && (!cs.teleport || !cs.teleport->holds_movement()))
+        phase_in(cs, client_key, cs.teleport ? "its client is ready (77)" : "the teleport is over");
     return out;
 }
 

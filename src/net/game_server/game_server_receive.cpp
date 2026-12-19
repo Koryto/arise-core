@@ -664,6 +664,7 @@ void GameServer::handle_game_data(const uint8_t* data, size_t len,
             // where the player is and every move gets its ack
             // (net/emberspring_service.h).
             const bool teleport_held = cs.teleport.has_value();   // before the answer below can end it
+            const bool teleport_holding_before = cs.teleport && cs.teleport->holds_movement();
             // An old move still gets its timestamp ACK below, but cannot advance a teleport,
             // finish a login hold, or supply trusted position/aim. Replay keeps its handling.
             const auto teleport = accept_movement ? answer_teleport_moves(cs, key, position_moves)
@@ -737,9 +738,14 @@ void GameServer::handle_game_data(const uint8_t* data, size_t len,
             // arrived -- nothing of it is followed, persisted, priced as a fall, turned into facing or shown to the players who watch.
             static const std::vector<aoc::wire::PackedCharacterMove> no_moves;
             const auto own_moves = [&]() -> const std::vector<aoc::wire::PackedCharacterMove>& { return judged ? no_moves : position_moves; };
+            // Only defer WalkHold's release while a teleport actively owns MOVE_None or its release
+            // (`Place`, `Hold`, `Release`). During `Guard` or `Displaced` the teleport has already
+            // released the pawn and will never emit MOVE_Falling again; passing `cs.teleport.has_value()`
+            // deadlocked any CC/cast lock during the post-respawn drop for the full 20 s `kFallGuard`.
+            const bool teleport_holding = teleport_holding_before || (cs.teleport && cs.teleport->holds_movement());
             const auto walk = accept_movement && (!position_moves.empty() || walk_hold_pending)
                 ? cs.walk_hold.answer(position_moves, hold_walks, cs.position_current,
-                                      teleport_held || cs.teleport.has_value(),
+                                      teleport_holding,
                                       !(held_now && held_now->dead),
                                       held_now ? held_now->name : key,
                                       probe_now)
@@ -749,7 +755,7 @@ void GameServer::handle_game_data(const uint8_t* data, size_t len,
             auto ride_answer = accept_movement && cs.active_mount && !ridden_moves.empty()
                 ? cs.active_mount->ride_hold.answer(ridden_moves, ride_holds(*cs.active_mount, probe_now),
                                                     std::optional<aoc::net::CharacterPosition>(cs.active_mount->where),
-                                                    teleport_held || cs.teleport.has_value(),
+                                                    teleport_holding,
                                                     !(held_now && held_now->dead),
                                                     (held_now ? held_now->name : key) + "'s mount",
                                                     probe_now)

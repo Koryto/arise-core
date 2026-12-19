@@ -1573,6 +1573,12 @@ public:
                  bool synchronous_native_death = false,
                  const std::function<bool()>& native_current = {});
 
+    /// Synchronously reverts stat moves and notifies `sink_.effect_hidden` for
+    /// entries on `actor` already doomed by `take_off` (`expires <= now`,
+    /// non-`Expired`, `!removal_completed`) so client `CrowdControlState` clears
+    /// immediately before `confirm_ability` instead of waiting for `expire()` (#2056).
+    void flush_taken_off(uint64_t actor, Clock::time_point now = aoc::world::EffectClock::now());
+
     /// An ability's effect cost paid by `actor`: up to `stacks` stacks of
     /// `effect_id` taken off, with retail's reason for it, `Consumed`
     /// (`abilities::effect_price_of`), so the record's `consume` list fires

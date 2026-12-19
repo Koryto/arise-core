@@ -550,8 +550,10 @@ void GameServer::summon_mount(ClientState& cs, const std::string& client_key,
     if (dress.dressed() && sheet->from_data) open.level = static_cast<int32_t>(sheet->level);
     // The real mount's class under a cosmetic: OriginalMountClass (handle 4), with which the client takes the real
     // mount's movement stats and abilities (docs/mounts.md, "Mount cosmetics"). Not written when the cosmetic names
-    // the mount's own class.
+    // the mount's own class. The sprint ability is likewise the real mount's (`FMountCosmeticHelper` copies
+    // DefaultAbilities from OriginalMount, #2069) so aquatic mounts dressed as ground-base cosmetics keep swim-sprint.
     if (dress.dressed() && dress.opened->class_path != mount->class_path) open.original_class = mount->class_path;
+    open.sprint_ability = mount->sprint_ability;
     open.stat_key = kMountStatArrayKey;
     open.dissolve_step = kMountDissolveStep;
     const auto mule_storage = open.mule_storage;
@@ -5397,7 +5399,9 @@ bool GameServer::handle_pet_command(ClientState& cs, const std::string& client_k
         const auto* fight = npc_aggro_.find(old_target);
         aoc::world::apply_pet_command(pet.orders, command, 0, 0,
                                     fight ? fight->began : std::chrono::steady_clock::time_point{});
-        if (old_target) npc_aggro_.drop_target(old_target, aoc::world::pet_hate_key(client_key));
+        // Retail Summoner_PetCommand_Follow only recalls the pet and abandons auto-reengage
+        // for this encounter; it does NOT wipe mob threat or cancel in-flight swings (#2073).
+        // Phase Out drops pet aggro separately in phase_out_returns_pet.
         pet.go_to.reset();
     } else if (command == aoc::world::PetCommandKind::Stay) {
         aoc::world::apply_pet_command(pet.orders, command, 0, 0);

@@ -207,10 +207,12 @@ void GameServer::start_fishing(ClientState& cs, const sockaddr_in& addr, const s
 
     if (const auto running = fishing_runs_.find(client_key); running != fishing_runs_.end()) {
         if (running->second.session.phase == fishing::Phase::Ending) {
-            // The end jump went out, its item has not: send it now and start afresh. The new press already
-            // holds the trigger slot, which the old session's end must not clear.
+            // The end jump went out, its item has not: delete the old item via ability_ended
+            // instead of ServerCasts::ended (Montage=null, DefaultGroup), which would kill this
+            // new predicted cast on the client before confirm_fishing_cast arrives (#2058).
             const auto instance = cs.last_trigger_instance;
             const bool live = cs.last_trigger_live;   // instance 0 is a real use (predicted_use_end.h)
+            (void)cs.server_casts.take(fishing::kEconomyFishingCast);
             finish_fishing_end(cs, addr, client_key);
             cs.last_trigger_instance = instance;
             cs.last_trigger_live = live;
@@ -785,14 +787,30 @@ void GameServer::end_fishing(ClientState& cs, const sockaddr_in& addr, const std
     if (found == fishing_runs_.end()) return;
     auto& run = found->second;
     if (run.session.phase == fishing::Phase::Ending) return;
+    const bool client_ended = (reason == "client" || reason == "the client ended it");
+    if (client_ended) {
+        // Client already ended Economy_FishingCast before sending ServerEndAbility.
+        // Do not send an unpredicted AbilityEnd jump (spawns a ghost UAbilityInst) or a
+        // null-montage ServerCasts::ended (kills any new DefaultGroup cast, #2058).
+        hide_effect(cs, addr, client_key, fishing::kFishingBuff);
+        run.client_instance_id.reset();
+        run.session.end_reason = reason;
+        (void)cs.server_casts.take(fishing::kEconomyFishingCast);
+        finish_fishing_end(cs, addr, client_key);
+        return;
+    }
     const auto position = fishing_section(section);
     send_fishing_item(cs, addr, client_key, run, position, section.c_str());
     hide_effect(cs, addr, client_key, fishing::kFishingBuff);
     // Economy_Fishing_Cancel is not predicted on the autonomous client, so server-side cancellations
     // (movement, combat, unequip, etc.) must send ClientEndAbility so the client clears its cast bar (#2014).
-    if (run.client_instance_id && reason != "client") {
+    if (run.client_instance_id) {
         send_client_end_ability(cs, addr, client_key, *run.client_instance_id);
         run.client_instance_id.reset();
+        // ClientEndAbility already ended the client's UAbilityInst; clearing server_casts makes
+        // finish_fishing_end delete the item via ability_ended rather than sending a delayed
+        // Montage=null DefaultGroup update that kills any cast started during the end delay (#2058).
+        (void)cs.server_casts.take(fishing::kEconomyFishingCast);
     }
     const double delay = fishing_settings().end_item_delay_seconds;
     fishing::Clock::after_end(run.session, synchronized_seconds(), delay, reason, section);
@@ -808,13 +826,15 @@ void GameServer::finish_fishing_end(ClientState& cs, const sockaddr_in& addr, co
     const auto s = found->second.session;
     const uint32_t ended_item = found->second.item_id;
     const auto pending_instance = found->second.client_instance_id;
+    const bool server_cast_pending = cs.server_casts.has(fishing::kEconomyFishingCast);
     fishing_runs_.erase(found);
     end_ability(cs, addr, client_key, fishing::kEconomyFishingCast);
-    if (ended_item) {
+    if (ended_item && server_cast_pending) {
         if (const uint64_t comp = ability_component_guid(client_key))
             stale_fishing_items_[client_key] = {comp, ended_item};
     }
-    if (pending_instance && s.end_reason != "client")
+    const bool client_ended = (s.end_reason == "client" || s.end_reason == "the client ended it");
+    if (pending_instance && !client_ended)
         send_client_end_ability(cs, addr, client_key, *pending_instance);
     if (cs.last_trigger_ability == fishing::kEconomyFishingCast) { cs.last_trigger_instance = 0; cs.last_trigger_live = false; }
     const auto rod = s.rod_durable ? fmt::format("rod {:.0f} -> {:.0f}", s.rod_start, s.rod_now)

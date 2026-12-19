@@ -13088,6 +13088,8 @@ void GameServer::run_admitted_trigger(ClientState& cs, const sockaddr_in& addr, 
     // all admission gates and payment, so a refused Wings grants no free break.
     for (const auto& on : breaks.effects)
         effects().take_off(character_actor(client_key), on, std::chrono::steady_clock::now());
+    if (!breaks.effects.empty())
+        effects().flush_taken_off(character_actor(client_key), std::chrono::steady_clock::now());
     // The press stands, so what it cancels ends now: the cast's hits not yet
     // due, its field, its item; its price and its charge back when it had
     // not yet been consumed; and the character free, so the roll plays at
