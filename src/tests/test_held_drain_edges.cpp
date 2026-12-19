@@ -8,6 +8,7 @@
 #include <cassert>
 #include <cstddef>
 #include <iostream>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -49,7 +50,9 @@ static_assert(offsetof(Packed, ghost) == sizeof(std::array<double, 3>));
 // an inlined loop is at the compiler's discretion; a heap object handed to a
 // function under test is not, and its `ghost` is the one written here.
 const Packed* packed(std::array<double, 3> xyz, double ghost) {
-    return new Packed{xyz, ghost};
+    static std::vector<std::unique_ptr<Packed>> arena;
+    arena.push_back(std::make_unique<Packed>(Packed{xyz, ghost}));
+    return arena.back().get();
 }
 }  // namespace
 

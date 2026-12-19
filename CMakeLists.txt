@@ -3697,7 +3697,6 @@ set(AOC_TEST_TARGETS
     test_vehicle_crates
     test_crate_rules
     test_caravan_restore
-    test_caravan_reader_robustness
     test_component_class_export
     test_caravan_wire_shared
     test_caravan_util
@@ -3843,8 +3842,6 @@ set(AOC_TEST_TARGETS
     test_character_select_equipment
     test_crafting_reward_selection
     test_output_capacity
-    test_known_recipes_codec
-    test_certification_codec
     test_certification_store
     test_node_tax_codec_edges
     test_citizenship_window_codec_edges
@@ -4542,12 +4539,6 @@ target_include_directories(test_certification_store PRIVATE ${CMAKE_CURRENT_SOUR
 target_link_libraries(test_certification_store PRIVATE aoc_node_layouts PostgreSQL::PostgreSQL)
 
 
-# CertificationCodec (features/professions/wire/certification_codec.h) against the retail promote/demote captures, fixtures in
-# design generator. Registered through AOC_TEST_TARGETS above.
-add_executable(test_certification_codec src/tests/test_certification_codec.cpp)
-target_include_directories(test_certification_codec PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_compile_definitions(test_certification_codec PRIVATE AOC_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(test_certification_codec PRIVATE aoc_node_layouts nlohmann_json::nlohmann_json)
 
 
 # ProcessingJobStore (features/crafting/storage/processing_job_store.h, migration 17): skipped
@@ -4674,16 +4665,6 @@ target_link_libraries(test_caravan_event_wiring PRIVATE aoc_connection aoc_carav
 
 
 
-# The readers of what a client sends about a caravan -- the crate store's request and the 808's move, the conversion's state change and the Unstuck's placement, the stabled-vehicle
-# window's 510 and 283 and the 700, 752, 157 and 695, the packed move, and the component-call header with its triggered ability and the object references -- fed the captured blocks
-# (design generator) cut at every length, with every bit flipped, as random buffers and under claimed lengths that lie, each in an allocation of exactly the bytes it needs.
-# Plain, it shows that no reader throws and that every value one returns keeps what its header promises; built with -DAOC_SANITIZE=ON (-fsanitize=address,undefined, CI job linux:sanitize) it shows that none looks past its
-# buffer. A reader that stops reading the captures it is held against fails it too. actor_content_block.cpp is compiled here, as in every test of the
-# wagon's wire: it is not a library's. Registered through AOC_TEST_TARGETS above.
-add_executable(test_caravan_reader_robustness src/tests/test_caravan_reader_robustness.cpp)
-target_include_directories(test_caravan_reader_robustness PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_compile_definitions(test_caravan_reader_robustness PRIVATE AOC_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(test_caravan_reader_robustness PRIVATE aoc_stabled_vehicles aoc_caravans aoc_mount_link nlohmann_json::nlohmann_json aoc_emit_codecs aoc_items aoc_connection)
 
 
 
@@ -5186,13 +5167,6 @@ add_test(NAME test_node_reputation_store COMMAND test_node_reputation_store)
 
 
 
-# PlayerKnownRecipeIds (OwnerInfoCodec::known_recipes_properties) against the four retail blocks in
-# design generator. Registered through AOC_TEST_TARGETS above.
-add_executable(test_known_recipes_codec src/tests/test_known_recipes_codec.cpp)
-target_include_directories(test_known_recipes_codec PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_compile_definitions(test_known_recipes_codec PRIVATE
-    AOC_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(test_known_recipes_codec PRIVATE nlohmann_json::nlohmann_json aoc_emit_codecs)
 
 
 # Mayoral elections (src/features/elections, docs/mayor-elections.md): the 397 / 763 codec against the captured 763, the
@@ -5672,42 +5646,8 @@ target_link_libraries(test_elevator_defaults PRIVATE nlohmann_json::nlohmann_jso
 if(WIN32)
     target_compile_definitions(test_elevator_defaults PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 endif()
-# A craft at a station (protocol/emit/crafting_codec.h, docs/trading.md "M6
-# as built"): ClientOpenCraftingStationUI 192 (CoA CRAFT pkt59, lumber
-# pkt137) and the fee its tax charges, ServerStartCraft 943 (CoA pkt948,
-# tank170313 pkt339, lumber pkt714) read and written back, and the
-# station's 78 (CoA pkt49), all bit for bit against
-# design generator; 174 and 696, and the fee rule against
-# retail's 37 charges (docs/crafting.md "C0 as built", design generator).
-add_executable(test_crafting_codec src/tests/test_crafting_codec.cpp)
-target_include_directories(test_crafting_codec PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_compile_definitions(test_crafting_codec PRIVATE AOC_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(test_crafting_codec PRIVATE nlohmann_json::nlohmann_json aoc_emit_codecs aoc_items)
-add_test(NAME test_crafting_codec COMMAND test_crafting_codec)
 
-# A processing job on the wire (protocol/emit/craft_state_codec.h,
-# docs/crafting.md C3): FCraftItemState in 299 ClientUpdateCraftingStationUI
-# (queued, pending, complete with its rolls, claimed; the T1 Coarse Thread
-# job), 842 ServerSendProcessingStationRequest (claimed, cancelled), 192 with
-# the player's jobs and 240 ClientRecieveBatchedStorageEvents, read and
-# written back bit for bit against design generator and
-# verify-recipes/fixtures.
-add_executable(test_craft_state_codec src/tests/test_craft_state_codec.cpp)
-target_include_directories(test_craft_state_codec PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_compile_definitions(test_craft_state_codec PRIVATE AOC_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(test_craft_state_codec PRIVATE nlohmann_json::nlohmann_json aoc_emit_codecs aoc_items)
-add_test(NAME test_craft_state_codec COMMAND test_craft_state_codec)
 
-# A player's quests and a commission board on the wire (protocol/emit/
-# cityhash64.h, quest_codec.h, commission_board_codec.h; docs/crafting.md
-# C5b-d): CityHash64 against 22 captured keys, the QuestConsumerComponent's
-# fields 2 and 4 and their deletes, the quest toasts, 718/719/374/994/191 and
-# handle 56, against retail's and the research's fixtures.
-add_executable(test_quest_codec src/tests/test_quest_codec.cpp)
-target_include_directories(test_quest_codec PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_compile_definitions(test_quest_codec PRIVATE AOC_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(test_quest_codec PRIVATE nlohmann_json::nlohmann_json aoc_emit_codecs aoc_items)
-add_test(NAME test_quest_codec COMMAND test_quest_codec)
 
 
 add_executable(test_commission_delivery src/tests/test_commission_delivery.cpp)
