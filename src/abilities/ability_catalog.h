@@ -259,14 +259,17 @@ class AbilityCatalog {
 public:
     // Reads the definitions file; a missing file leaves the catalog empty,
     // which simply means no character is given abilities.
-    static AbilityCatalog load(const std::filesystem::path& path) {
+    static AbilityCatalog load(const std::filesystem::path& path,
+                               const std::filesystem::path& design_corrections = {}) {
         AbilityCatalog catalog;
         std::ifstream input(path);
         if (!input) return catalog;
         nlohmann::json document;
         input >> document;
         std::vector<std::string> spend_all_charges;
-        const auto corrections_path = path.parent_path().parent_path() / "config" / "design-corrections.json";
+        const auto corrections_path = design_corrections.empty()
+            ? (path.parent_path().parent_path() / "config" / "design-corrections.json")
+            : design_corrections;
         if (std::ifstream corr_in(corrections_path); corr_in) {
             const auto corr = nlohmann::json::parse(corr_in, nullptr, false);
             if (corr.is_object())

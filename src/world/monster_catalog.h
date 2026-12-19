@@ -41,7 +41,8 @@ public:
     // that body wears, so the outfit has to come from beside it. Omitting it
     // yields the same catalog with bare bodies, which is what the tests use.
     static MonsterCatalog load(const std::filesystem::path& directory,
-                               const NpcAppearanceCatalog* gear = nullptr) {
+                               const NpcAppearanceCatalog* gear = nullptr,
+                               const std::filesystem::path& design_corrections = {}) {
         if (!std::filesystem::is_directory(directory))
             throw std::runtime_error("Blueprint directory not found: " + directory.string());
         MonsterCatalog catalog;
@@ -49,7 +50,10 @@ public:
         auto blueprints_dir = catalog.directory_;
         if (!blueprints_dir.has_filename()) blueprints_dir = blueprints_dir.parent_path();
         // config/monsters/blueprints -> config/design-corrections.json, the house rules over the client's exports.
-        const auto name_overrides = load_name_overrides(blueprints_dir.parent_path().parent_path() / "design-corrections.json");
+        const auto corrections_path = design_corrections.empty()
+            ? (blueprints_dir.parent_path().parent_path() / "design-corrections.json")
+            : design_corrections;
+        const auto name_overrides = load_name_overrides(corrections_path);
         std::vector<std::filesystem::path> files;
         for (const auto& entry : std::filesystem::recursive_directory_iterator(directory)) {
             if (entry.is_symlink() || !entry.is_regular_file() || lower(entry.path().extension().string()) != ".json") continue;

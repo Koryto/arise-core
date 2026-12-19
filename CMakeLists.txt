@@ -1208,8 +1208,9 @@ target_include_directories(aoc_caravans PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(aoc_caravans PUBLIC spdlog::spdlog nlohmann_json::nlohmann_json aoc_connection aoc_emit_codecs aoc_mount_link aoc_stabled_vehicles aoc_items aoc_abilities)
 target_compile_features(aoc_caravans PUBLIC cxx_std_20)
 
-# Finalize the generated aoc_module_migrations library from all private modules discovered above.
-aoc_finalize_module_migrations()
+# Declare aoc_module_migrations early so aoc_postgres_connection can link it; populated by
+# aoc_finalize_module_migrations() after every optional module has registered its migrations.
+aoc_init_module_migrations()
 
 add_library(aoc_postgres_connection STATIC
     src/storage/postgres/connection.cpp
@@ -4452,6 +4453,10 @@ if(_aoc_shop_dir)
 else()
     target_sources(aoc_server_core PRIVATE src/features/shop/net/no_shop_module.cpp)
 endif()
+
+# All optional modules have now registered their migrations; generate module_migrations_registry.cpp
+# and link every registered migration archive into aoc_module_migrations.
+aoc_finalize_module_migrations()
 
 # Core account-identity unit tests (pure, no database; registered through AOC_TEST_TARGETS above).
 add_executable(test_session_token src/tests/test_session_token.cpp)

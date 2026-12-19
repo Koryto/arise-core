@@ -210,7 +210,8 @@ public:
     // `formulas` may be empty: a deployment without the export keeps working,
     // with every EvalFormula refused the way it was before they existed.
     struct Paths { std::string definitions, initializers, equations, curves, formulas; };
-    static StatDesignData load(const Paths& paths) {
+    static StatDesignData load(const Paths& paths,
+                               const std::filesystem::path& design_corrections = {}) {
         StatDesignData data;
         for (const auto& row : records(paths.definitions)) {
             StatDefinition d;
@@ -260,8 +261,9 @@ public:
         }
         if (!paths.formulas.empty()) {
             std::unordered_map<std::string, std::vector<std::pair<std::string, std::string>>> term_rewrites;
-            const auto corrections_path =
-                std::filesystem::path(paths.formulas).parent_path().parent_path() / "config" / "design-corrections.json";
+            const auto corrections_path = design_corrections.empty()
+                ? (std::filesystem::path(paths.formulas).parent_path().parent_path() / "config" / "design-corrections.json")
+                : design_corrections;
             if (std::ifstream corr_in(corrections_path); corr_in) {
                 const auto corr = nlohmann::json::parse(corr_in, nullptr, false);
                 if (corr.is_object()) {

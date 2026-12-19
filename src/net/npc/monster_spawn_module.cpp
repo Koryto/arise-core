@@ -19,7 +19,9 @@ const world::MonsterCatalog& MonsterSpawnModule::reload(const std::string& confi
     const auto gear = world::NpcAppearanceCatalog::load(
         util::resolve_runtime_directory("design") / "npc-appearances.json");
     auto candidate = std::make_shared<world::MonsterCatalog>(
-        world::MonsterCatalog::load(path, &gear));
+        world::MonsterCatalog::load(
+            path, &gear,
+            util::resolve_config_file("design-corrections.json", path.parent_path().parent_path())));
     // A broken dependency graph must not replace the last usable catalog.
     if (candidate->definitions().empty()) {
         const auto reason = candidate->rejected().empty() ? "no Blueprint classes found"

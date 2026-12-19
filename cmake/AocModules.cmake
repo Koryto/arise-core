@@ -18,6 +18,7 @@ set(AOC_MODULE_DIRS "" CACHE STRING
 
 set_property(GLOBAL PROPERTY AOC_MODULE_MIGRATION_TARGETS "")
 set_property(GLOBAL PROPERTY AOC_MODULE_MIGRATION_SYMBOLS "")
+set_property(GLOBAL PROPERTY AOC_MODULE_MIGRATIONS_FINALIZED FALSE)
 
 # Resolve the directory of a named module slot into OUT_VAR (or empty string if disabled / absent).
 #
@@ -98,12 +99,38 @@ function(aoc_register_module_migrations)
     if(NOT ARG_TARGET OR NOT ARG_SYMBOL)
         message(FATAL_ERROR "aoc_register_module_migrations requires TARGET and SYMBOL")
     endif()
+    get_property(_finalized GLOBAL PROPERTY AOC_MODULE_MIGRATIONS_FINALIZED)
+    if(_finalized)
+        message(FATAL_ERROR
+            "aoc_register_module_migrations(${ARG_TARGET} / ${ARG_SYMBOL}) called AFTER aoc_finalize_module_migrations(). "
+            "Move aoc_finalize_module_migrations() after all module add_subdirectory() calls.")
+    endif()
     set_property(GLOBAL APPEND PROPERTY AOC_MODULE_MIGRATION_TARGETS "${ARG_TARGET}")
     set_property(GLOBAL APPEND PROPERTY AOC_MODULE_MIGRATION_SYMBOLS "${ARG_SYMBOL}")
 endfunction()
 
-# Generate aoc_module_migrations from all registered modules. Call once before aoc_postgres_connection.
+# Declare the aoc_module_migrations target early so aoc_postgres_connection can link it
+# while later modules (e.g. modules/shop) can still call aoc_register_module_migrations()
+# before aoc_finalize_module_migrations() runs at the end of module discovery.
+function(aoc_init_module_migrations)
+    if(TARGET aoc_module_migrations)
+        return()
+    endif()
+    set(_gen_dir "${CMAKE_CURRENT_BINARY_DIR}/generated")
+    file(MAKE_DIRECTORY "${_gen_dir}")
+    set(_gen_cpp "${_gen_dir}/module_migrations_registry.cpp")
+    if(NOT EXISTS "${_gen_cpp}")
+        file(WRITE "${_gen_cpp}" "// Pending aoc_finalize_module_migrations()\n")
+    endif()
+    add_library(aoc_module_migrations STATIC "${_gen_cpp}")
+    target_include_directories(aoc_module_migrations PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_compile_features(aoc_module_migrations PUBLIC cxx_std_20)
+endfunction()
+
+# Generate module_migrations_registry.cpp and link all registered module migration targets
+# into aoc_module_migrations. Must be called once AFTER every module add_subdirectory().
 function(aoc_finalize_module_migrations)
+    aoc_init_module_migrations()
     get_property(_targets GLOBAL PROPERTY AOC_MODULE_MIGRATION_TARGETS)
     get_property(_symbols GLOBAL PROPERTY AOC_MODULE_MIGRATION_SYMBOLS)
 
@@ -153,10 +180,8 @@ function(aoc_finalize_module_migrations)
         file(WRITE "${_gen_cpp}" "${_content}")
     endif()
 
-    add_library(aoc_module_migrations STATIC "${_gen_cpp}")
-    target_include_directories(aoc_module_migrations PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-    target_compile_features(aoc_module_migrations PUBLIC cxx_std_20)
     if(_targets)
         target_link_libraries(aoc_module_migrations PUBLIC ${_targets})
     endif()
+    set_property(GLOBAL PROPERTY AOC_MODULE_MIGRATIONS_FINALIZED TRUE)
 endfunction()

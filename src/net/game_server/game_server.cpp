@@ -11485,10 +11485,11 @@ void GameServer::ensure_stat_design() {
     stat_design_checked_ = true;
     const std::filesystem::path& directory = config_.design_directory;
     try {
-        auto data = std::make_shared<const aoc::stats::StatDesignData>(aoc::stats::StatDesignData::load({
-            (directory / "stat-definitions.json").string(), (directory / "stat-initializers.json").string(),
-            (directory / "stat-equations.json").string(), (directory / "stat-curves.json").string(),
-            (directory / "stat-formulas.json").string()}));
+        auto data = std::make_shared<const aoc::stats::StatDesignData>(aoc::stats::StatDesignData::load(
+            {(directory / "stat-definitions.json").string(), (directory / "stat-initializers.json").string(),
+             (directory / "stat-equations.json").string(), (directory / "stat-curves.json").string(),
+             (directory / "stat-formulas.json").string()},
+            aoc::util::resolve_config_file("design-corrections.json", directory.parent_path() / "config")));
         spdlog::info("[Stats] Design data loaded: {} stat definitions", data->definitions().size());
         // The server keeps its own handle as well: the kill experience
         // curve lives in the same export (docs/abilities.md).

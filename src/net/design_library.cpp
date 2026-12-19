@@ -560,7 +560,9 @@ const aoc::abilities::AbilityCatalog& DesignLibrary::ability_catalog(const std::
             ability_catalog_loaded_ = true;
             bool definitions_loaded = false;
             try {
-                ability_catalog_ = aoc::abilities::AbilityCatalog::load(design / "ability-definitions.json");
+                ability_catalog_ = aoc::abilities::AbilityCatalog::load(
+                    design / "ability-definitions.json",
+                    aoc::util::resolve_config_file("design-corrections.json", design.parent_path() / "config"));
                 spdlog::info("[Abilities] Design data loaded: {} ability records", ability_catalog_.size());
                 definitions_loaded = true;
             } catch (const std::exception& ex) {

@@ -17,7 +17,8 @@ const aoc::items::ItemActivationCatalog& GameServer::item_activations() {
                 return;
             }
             item_activations_ = aoc::items::ItemActivationCatalog::from_json(nlohmann::json::parse(in));
-            const auto corrections = path.parent_path().parent_path() / "config" / "design-corrections.json";
+            const auto corrections = aoc::util::resolve_config_file(
+                "design-corrections.json", path.parent_path().parent_path() / "config");
             const auto overridden = item_activations_.apply_design_corrections(corrections);
             spdlog::info("[ItemUse] {} item activations read from {}{}", item_activations_.size(), path.string(),
                          overridden ? fmt::format(" ({} cast override(s))", overridden) : std::string());

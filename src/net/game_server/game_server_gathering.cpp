@@ -51,7 +51,7 @@ const aoc::world::GatheringTuning& GameServer::gathering_tuning() {
     if (!gathering_tuning_loaded_) {
         gathering_tuning_loaded_ = true;
         const std::filesystem::path configured = aoc::config::dev_settings::text("AOC_GATHERING_TUNING");
-        const auto path = aoc::util::resolve_runtime_directory(configured.parent_path()) / configured.filename();
+        const auto path = aoc::util::resolve_config_file(configured);
         gathering_tuning_ = aoc::world::GatheringTuning::load(path);
     }
     return gathering_tuning_;

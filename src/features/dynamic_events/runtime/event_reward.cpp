@@ -3,6 +3,7 @@
 #include "items/design_catalogs.h"
 #include "items/durability.h"
 #include "protocol/emit/craft_state_codec.h"
+#include "util/runtime_paths.h"
 
 #include <algorithm>
 #include <cmath>
@@ -41,9 +42,11 @@ std::string item_name(const items::ItemDefinitionCatalog* definitions, uint64_t 
 EventRewardDesign EventRewardDesign::load(const std::filesystem::path& design_dir) {
     const auto at = [&design_dir](const char* name) { return (design_dir / name).string(); };
     EventRewardDesign out;
-    out.stats = stats::StatDesignData::load({at("stat-definitions.json"), at("stat-initializers.json"),
-                                             at("stat-equations.json"), at("stat-curves.json"),
-                                             at("stat-formulas.json")});
+    out.stats = stats::StatDesignData::load(
+        {at("stat-definitions.json"), at("stat-initializers.json"),
+         at("stat-equations.json"), at("stat-curves.json"),
+         at("stat-formulas.json")},
+        aoc::util::resolve_config_file("design-corrections.json", design_dir.parent_path() / "config"));
     out.definitions = items::DesignCatalogs::from_json(read_json(design_dir / "starting-equipment.json"),
                                                        read_json(design_dir / "starting-item-definitions.json"),
                                                        read_json(design_dir / "item-definitions.json"))
