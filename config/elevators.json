@@ -1,0 +1,11 @@
+{
+  "_doc": "The lifts' switches (world/elevator_catalog.h ElevatorSettings, docs/elevators.md 'The lifts'). The shafts are config/world/elevators.json's. On by default per Gregory's decision after the supplied 2026-10-24 client round on develop 9e996f5a0: anvils-1a ridden smoothly without disconnect; stage 2 opened but was not ridden. No protocol observations holds a lift; its open remains inferred. Every Dunzenkell shaft (all_shafts) is on since 2026-11-09 (#828: retail runs all its lifts; they share the Blueprint whose open anvils-1a was ridden on). Read again when the file changes; !elevators on|off overrides it until the server stops.",
+  "enabled": true,
+  "all_shafts": true,
+  "gates": true,
+  "platform": true,
+  "update_hz": 20,
+  "ride": true,
+  "radius_cm": 0,
+  "client_cycle": false
+}

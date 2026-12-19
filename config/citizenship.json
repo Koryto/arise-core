@@ -1,0 +1,36 @@
+{
+    "_sources": {
+        "fee_vouchers": "261 CitizenshipCost 1, captured_citizenship_add_dialog_f310 (buy_1_tax_cert); the design's InitialFeeCost 100 is not seen in any observed value (docs/citizenship.md section 6)",
+        "tax_voucher_item": "TaxVoucher, the item the 236 removes, docs/citizenship.md section 3 (design/item-definitions.json)",
+        "tax_receipts_currency_tier": "TaxReceipts, the tier the 266 callout names, observed f179 / f226 (CacheDB t83)",
+        "add_response_id / remove_response_id": "the ActionResponse ids of dialogue nodes 43d6#0 and 43e1#0, design/dialogues.json, docs/citizenship.md section 2",
+        "vendor_def": "261 VendorDefRecordGuid, ServiceBuilding_TownHallAdmin_Vendor, observed f310",
+        "min_level": "dialogue choices 43d1#1 / 43d2#0: GetCharacterLevel(GetPlayer()) >= 10",
+        "renounce_cooldown_seconds": "renounce f315: CitizenCooldownEndDate 1770149246 is the send time, a 0 s cooldown (docs/citizenship.md section 4); FCitizenshipNodeRecord.CitizenshipCooldownTimeSeconds was not found in CacheDB",
+        "dues_switches": "Proven on 48 retail 209s (docs/citizenship.md section 5): DuesRequired = floor(LevelImpact x RankImpact x NonPropertyOwnerImpact) in 48/48; LevelImpact = max(1, HighestCharacterLevelOnAccount / 5) (3 accounts rule out the character's own level, level = account_highest); RankImpact = max(1, rank / 25); the impacts and DuesRequired are a stored snapshot, not recomputed on a 209 or a payment (snapshot = period_roll). Not provable: that the snapshot is retaken at the period roll, and that the rank is the citizen's current position (compacts when earlier citizens leave; snapshot rank >= live rank in 6/6, rank = position). Each is a switch: snapshot period_roll|live, rank position|join_order, level account_highest|character, rounding floor|round|ceil, minimum_impact",
+        "dues": "CitizenshipDuesDef_Test 0x5429e486f82c0001 (CacheDB t54): BaseDues 1 TaxReceipts, FrequencyDuesPaidWeeks 2, DueDayOfTheWeek Thursday, OverduePeriodDays 5, LateFee 5, NonPropertyOwnerImpact 1; LevelImpact = highest level / 5 and RankImpact = rank / 25, each at least 1, DuesRequired = floor of the product: fits the four observed 209s (docs/citizenship.md section 5, PLAN-v2 'Fee and dues'); anchor_unix 1770318447 is the observed 261 DuesDueTime, Thursday 2026-02-05 19:07:27 UTC; the 209's LateFeesDueTime is the due time + 432000 s"
+    },
+    "fee_vouchers": 1,
+    "tax_voucher_item": "0x5429e69e63180000",
+    "tax_receipts_currency_tier": "0x5429e69e64210003",
+    "add_response_id": "0x5429e3988d930000",
+    "remove_response_id": "0x5429e398955f0001",
+    "vendor_def": "0x5429e6b75aab0004",
+    "min_level": 10,
+    "renounce_cooldown_seconds": 0,
+    "dues": {
+        "base_vouchers": 1,
+        "level_divisor": 5,
+        "rank_divisor": 25,
+        "non_property_owner_impact": 1.0,
+        "period_weeks": 2,
+        "anchor_unix": 1770318447,
+        "overdue_days": 5,
+        "late_fee": 5,
+        "snapshot": "period_roll",
+        "rank": "position",
+        "level": "account_highest",
+        "minimum_impact": 1,
+        "rounding": "floor"
+    }
+}

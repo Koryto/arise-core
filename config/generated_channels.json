@@ -1,0 +1,20 @@
+{
+  "_comment": "Phase D2 retest of the ch=119 entry. Its BunchDataBits is SerializeInt(bits, MaxPacket * 8): 14 bits for this 31-bit bunch, 13 from 32 bits (docs/bunch-header-data-bits.md). An earlier change wrote the field as a fixed 13 bits, after a replay parser that read 13; that misframed this bunch by one bit. aoc::net::frame_generated_bunch (net/connection/outgoing_packet.cpp) writes the SerializeInt width again (test_generated_bunch_frame). The first D2 run, with 14 bits, ended in a ContentBlockFail that was put down to stateful RepLayout; whether this bunch is accepted now is for a replay-mode run to show.",
+  "_schema_version": 2,
+  "entries": [
+    {
+      "channel": 65535,
+      "generator": "noop",
+      "note": "Virtual channel — NoopGenerator never returns a bunch."
+    },
+    {
+      "channel": 119,
+      "generator": "recorded",
+      "ch_name": "#127",
+      "payload_hex": "56 61 08 00",
+      "bit_count": 31,
+      "emit_at_ms": 150000,
+      "note": "D2 retest: 4-byte unreliable state update from blueprint_bunches.csv pkt=1978 (payload_hash=c3331608062ef010)."
+    }
+  ]
+}

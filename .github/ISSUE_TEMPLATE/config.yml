@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Report
+    url: https://github.com/sirLegatum/arise-core/security/advisories/new
+    about: Please report security vulnerabilities privately via GitHub Security Advisories.
+  - name: Questions & Discussions
+    url: https://github.com/sirLegatum/arise-core/discussions
+    about: Ask general questions, discuss architecture, or share ideas with the community.

@@ -1,0 +1,22 @@
+syntax = "proto3";
+package arise.tunnel.v1;
+
+// Key delivery for the launcher's UDP tunnel (secure-connections/PLAN.md 2.4; wire layout in
+// src/net/connection/udp_tunnel.h). Served on the existing TLS gRPC listener.
+service Tunnel {
+  rpc Open(OpenRequest) returns (OpenReply);
+}
+
+message OpenRequest {
+  string access_token = 1;  // the launcher's game token (docs/accounts.md "The game token"); the account it names owns the tunnel
+  uint32 version = 2;  // the tunnel wire version: 1
+}
+
+message OpenReply {
+  fixed64 conn_id = 1;
+  bytes secret = 2;           // 32 bytes, the IKM of the key schedule in udp_tunnel.h
+  string udp_endpoint = 3;    // "host:port"; the host is empty when the launcher should use the one it dialled
+  uint32 loopback_port = 4;   // where the launcher listens for the retail client
+  uint32 keepalive_s = 5;     // seconds between the launcher's keepalives
+  bool required = 6;          // AOC_UDP_TUNNEL=require: PlayReply points the client at the loopback port, so the tunnel is the only way in; false (allow): PlayReply names the real game address and the client plays plaintext
+}

@@ -1,0 +1,9 @@
+{
+    "phase_duration_scale": {
+        "enabled": false,
+        "scale": 1.0
+    },
+    "contribution_from_backpack": {
+        "enabled": false
+    }
+}

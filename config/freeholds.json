@@ -1,0 +1,14 @@
+{
+    "_doc": {
+        "upkeep": "Weekly gold upkeep for player freeholds (src/features/freeholds/data/freehold_upkeep_settings.h, features/freeholds/net/freehold_upkeep.h). Costs scale by freehold estate size variant (_S_ Small, _M_ Medium, _L_ Large) in gold (1 gold = 10,000 copper). When an estate's upkeep_due_at passes, the server automatically deducts the bill from the owner character's gold purse (economy.money_ledger reason 'freehold_upkeep') and sends an in-game receipt mail. If the owner lacks enough gold, the estate enters a grace period (grace_seconds, default 7 days) and the owner receives an overdue warning mail; payment is retried automatically on each check during the grace period. If still unpaid when grace expires, the freehold is evicted atomically (plants cascade-delete and all items in the freehold storage chest are returned to the owner via in-game mail in batches of up to 10 items). Live rate 'freehold_upkeep' (world.live_rates, 0..10) multiplies the configured gold bill; setting it to 0 pauses upkeep completely (no charges, no evictions). Existing freeholds start with a full 7-day period from rollout."
+    },
+    "upkeep": {
+        "enabled": true,
+        "period_seconds": 604800,
+        "grace_seconds": 604800,
+        "check_interval_seconds": 300,
+        "gold_small": 10,
+        "gold_medium": 15,
+        "gold_large": 25
+    }
+}

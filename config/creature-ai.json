@@ -1,0 +1,200 @@
+{
+  "_doc": "docs/creature-ai.md",
+  "grounding": {
+    "enabled": true,
+    "step_height_cm": 50,
+    "blind_grade": 0.25,
+    "blind_rise_max_cm": 250,
+    "airborne_grace_seconds": 1.5,
+    "standing_match_cm": 300,
+    "mounted_band_cm": 250,
+    "rider_by_movement_mode": true
+  },
+  "trail_chase": {
+    "enabled": true,
+    "spacing_cm": 50,
+    "rise_cm": 20,
+    "walk_grade": 1.0,
+    "break_drop_cm": 50,
+    "break_gap_cm": 1500,
+    "limit_points": 512,
+    "direct_cm": 300,
+    "blind_hop_cm": 1500,
+    "corridor_cm": 60,
+    "waypoint_reached_cm": 60,
+    "lookahead_points": 64,
+    "straight_without_walked_way": true,
+    "max_detour_ratio": 2.0
+  },
+  "reach_3d": { "enabled": true },
+  "notice": {
+    "ignore_airborne": true,
+    "retail_senses": true,
+    "spawn_override": true,
+    "ignore_zero_spawn_override": false,
+    "ignore_zero_override_regions": [],
+    "level_curve": true,
+    "use_set_level": true,
+    "detection_interval": true,
+    "gather_perceives": true,
+    "not_while_fighting": true,
+    "cap_cm": 0
+  },
+  "targeting": { "soft_claim": true },
+  "social": { "enabled": true },
+  "alert": { "enabled": true },
+  "attacks": {
+    "tree_plans": true,
+    "facing_gate": true,
+    "cooldown_after_swing": true,
+    "stop_per_ability": true,
+    "motion_only": true,
+    "legacy_timers": true,
+    "refuse_unsound": true,
+    "refuse_stuck_stances": true,
+    "rolled_cooldowns": true,
+    "recursive_damage": true,
+    "hit_windows": true,
+    "hit_volumes": true,
+    "volume_slack_cm": 100,
+    "dealt_in_place": ["PlantMonster_Arcane_RingofApnea", "BloodCultist_RottenEruption", "SkeletonReaper_Guillotine", "SkeletonReaper_Slice"],
+    "multi_target": true,
+    "charge_travel": true,
+    "release_held": true,
+    "root_motion_wire": true,
+    "zone_shots": true,
+    "lock_on_validity": true,
+    "lock_on_max_grace_cm": 400,
+    "lunge_within_reach": true,
+    "arcing_at_spot": true
+  },
+  "creature_effects": {
+    "on_hit": true,
+    "self": true,
+    "dots": true,
+    "cc_on_players": true,
+    "aura_ticks": true
+  },
+  "chase": {
+    "tree_arrival": true,
+    "tree_speed": true,
+    "park_at_arrival": true,
+    "resume_beyond_cm": 25,
+    "follow": true,
+    "follow_settle_s": 0.15,
+    "turn_rate_deg_s": 360,
+    "tree_turn_rate": true,
+    "separation": true
+  },
+  "leash": {
+    "class_distance": true,
+    "spawn_override": true,
+    "min_spawn_override_cm": 4000,
+    "cap_cm": 0,
+    "tree_delay": true,
+    "nav_abuse_leashes": true,
+    "tree_location": true,
+    "tree_reset": true
+  },
+  "evade": {
+    "enabled": true,
+    "unreachable_seconds": 5.0,
+    "unreachable_decay_per_second": 0.25,
+    "no_contact_enabled": false,
+    "no_contact_seconds": 15.0,
+    "ignore_after_seconds": 0.0
+  },
+  "give_up": {
+    "enabled": false,
+    "seconds": 20.0
+  },
+  "leash_walk": {
+    "along_footsteps": true,
+    "footstep_spacing_cm": 100,
+    "footstep_limit": 256,
+    "tree_speed": true,
+    "legacy_speed_factor": 1.5
+  },
+  "ambient_walk": {
+    "enabled": true
+  },
+  "heal": {
+    "on_walk_home": true,
+    "on_let_go": true,
+    "regeneration": true
+  },
+  "smoothing": {
+    "server_time": true
+  },
+  "damage": {
+    "power_mult": true,
+    "school_by_element": true,
+    "rolls": true,
+    "fractional": true
+  },
+  "collision": {
+    "enabled": true,
+    "slide": true,
+    "stuck_unreachable": true,
+    "navmesh_only": false,
+    "spawn_search_cm": 1000,
+    "stuck_home_seconds": 5.0,
+    "exclude_submerged_cm": 50
+  },
+  "activity": {
+    "near_players_only": true,
+    "margin_cm": 2000
+  },
+  "sight": {
+    "enabled": true,
+    "notice": true,
+    "social": true,
+    "options": true,
+    "at_use": true,
+    "on_hit": true,
+    "chase_arrival": true,
+    "cache_s": 2.0,
+    "cleanup_s": 30,
+    "terrain_step_cm": 100,
+    "terrain_tolerance_cm": 25,
+    "eye_height_cm": 64,
+    "pawn_retry_cm": 8000,
+    "capsule_retry_cm": 2000,
+    "skip_blocking_volumes": true
+  },
+  "navmesh": {
+    "enabled": true,
+    "read_ahead": true,
+    "region_byte_budget_mb": 6144,
+    "wade_out_cm": 1000
+  },
+  "respawn": {
+    "independent_of_corpse": true,
+    "boss_corpse_times": true,
+    "redraw_kind": true,
+    "spacing_cm": 200
+  },
+  "guards": {
+    "enabled": true,
+    "scope": "guards",
+    "context_walk": true,
+    "notice_creatures": true,
+    "npc_detection_intervals": true,
+    "protect_players": true,
+    "protect_from_players": true,
+    "creatures_notice_guards": true,
+    "fight_back": true,
+    "chase_run_speed": true,
+    "lethal": false,
+    "kill_credit": "top_damager",
+    "credit_loot": false,
+    "credit_quests": false,
+    "third_party_hits": true,
+    "third_party_radius_cm": 1500,
+    "third_party_field": 171,
+    "combat_info": false,
+    "combat_info_players": true,
+    "active": "open"
+  },
+  "adds": { "max_per_chain": 8, "uncapped_elite_rank": 5 }
+}

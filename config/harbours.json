@@ -1,0 +1,17 @@
+{
+    "harbor_master_window": true,
+    "caravan_master_window": true,
+    "reset_ships": true,
+    "requisition_agent_input": "dialogue",
+    "sale_input_visible": "predicate",
+    "crate_trade": {
+        "enabled": true,
+        "packing": true,
+        "requires_materials": true,
+        "craft_seconds": 3.0,
+        "fee_mode": "glint",
+        "fee_copper": 80,
+        "payout_callout": true,
+        "sell_window_nodes": "none"
+    }
+}

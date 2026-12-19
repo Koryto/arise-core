@@ -1,0 +1,191 @@
+{
+  "_area": "Ruins of Aela (Riverlands default spawn and observed surroundings). This file is the template list of the GM's !spawn and the roster an operator can name with --npc-config.",
+  "_comment": "Fixed world placements in cm. At login the roster stands only with --npc-config, with an operator-named monster population, or when no population is up: otherwise the bundled population stands the spawn's own villagers and none of these is stood. Entries default to role=ambient and must use a observed archetype template. The first ambient entry, in this file's order, is the archetype of a bare !spawn and of !bot bodies. A future vendor entry requires role=vendor plus vendor_definition_id, but is intentionally rejected until a VendorComponent ActorOpen is observed; see docs/NPC_POPULATION_AND_VENDOR_RE.md.",
+  "_level_source": "Every placement here is level 1, and that is measured rather than assumed: the observed StatsComponent of the goblin template carries MaxHealth 72.9904, which is what the NPC_Base + NPC_Elite_Scalar chain computes at level one and at no other level (docs/stat-system.md). The level is spelled out because the kill reward is read at it: Base_Kill_XP times NPC_Base_Reward_Multiplier (docs/abilities.md).",
+  "npcs": [
+    {
+      "id": "spawn-villager",
+      "level": 1,
+      "archetype": "Node_Villager_M",
+      "x_cm": -777462.2,
+      "y_cm": 616611.1,
+      "z_cm": 15944.1,
+      "yaw_deg": 180.0
+    },
+    {
+      "id": "spawn-villager-f",
+      "archetype": "Node_Villager_F",
+      "x_cm": -778062.2,
+      "y_cm": 616611.1,
+      "z_cm": 15944.1,
+      "yaw_deg": 0.0,
+      "_source": "Starter placement 3 m west of default Riverlands spawn; terrain needs client verification."
+    },
+    {
+      "id": "villager-m-1",
+      "level": 1,
+      "archetype": "Node_Villager_M",
+      "x_cm": -774664.1,
+      "y_cm": 621966.6,
+      "z_cm": 15959.5,
+      "yaw_deg": 175.0
+    },
+    {
+      "id": "goblin-1",
+      "level": 1,
+      "archetype": "Goblin_LanguidGoblin",
+      "x_cm": -786627.4,
+      "y_cm": 619168.4,
+      "z_cm": 15516.6,
+      "yaw_deg": 258.3
+    },
+    {
+      "id": "goblin-2",
+      "level": 1,
+      "archetype": "Goblin_LanguidGoblin",
+      "x_cm": -774690.4,
+      "y_cm": 627182.3,
+      "z_cm": 15995.7,
+      "yaw_deg": 88.9
+    },
+    {
+      "id": "goblin-3",
+      "level": 1,
+      "archetype": "Goblin_LanguidGoblin",
+      "x_cm": -782303.9,
+      "y_cm": 619104.5,
+      "z_cm": 15957.9,
+      "yaw_deg": 68.0
+    },
+    {
+      "id": "goblin-4",
+      "archetype": "Goblin_LanguidGoblin",
+      "x_cm": -771556.2,
+      "y_cm": 627377.9,
+      "z_cm": 16011.6,
+      "yaw_deg": 64.6875,
+      "_source": {
+        "replay": "fixtures/reference trace",
+        "packet": 45,
+        "channel": 7
+      }
+    },
+    {
+      "id": "goblin-5",
+      "archetype": "Goblin_LanguidGoblin",
+      "x_cm": -774107.0,
+      "y_cm": 626146.5,
+      "z_cm": 16021.4,
+      "yaw_deg": 309.7320556640625,
+      "_source": {
+        "replay": "fixtures/reference trace",
+        "packet": 142,
+        "channel": 35
+      }
+    },
+    {
+      "id": "goblin-6",
+      "archetype": "Goblin_LanguidGoblin",
+      "x_cm": -782272.1,
+      "y_cm": 618854.3,
+      "z_cm": 15957.5,
+      "yaw_deg": 136.0382080078125,
+      "_source": {
+        "replay": "fixtures/reference trace",
+        "packet": 148,
+        "channel": 38
+      }
+    },
+    {
+      "id": "goblin-7",
+      "archetype": "Goblin_LanguidGoblin",
+      "x_cm": -769617.4,
+      "y_cm": 628602.8,
+      "z_cm": 15988.4,
+      "yaw_deg": 90.0,
+      "_source": {
+        "replay": "fixtures/reference trace",
+        "packet": 200,
+        "channel": 61
+      }
+    },
+    {
+      "id": "villager-m-2",
+      "archetype": "Node_Villager_M",
+      "x_cm": -778580.8,
+      "y_cm": 621223.1,
+      "z_cm": 15926.0,
+      "yaw_deg": 0,
+      "_source": {
+        "replay": "fixtures/reference trace",
+        "packet": 214,
+        "channel": 67
+      }
+    },
+    {
+      "id": "villager-m-3",
+      "archetype": "Node_Villager_M",
+      "x_cm": -780210.0,
+      "y_cm": 620970.2,
+      "z_cm": 15909.5,
+      "yaw_deg": 4.998779296875,
+      "_source": {
+        "replay": "fixtures/reference trace",
+        "packet": 245,
+        "channel": 83
+      }
+    },
+    {
+      "id": "villager-m-4",
+      "archetype": "Node_Villager_M",
+      "x_cm": -780037.7,
+      "y_cm": 622211.8,
+      "z_cm": 15910.0,
+      "yaw_deg": 225.0,
+      "_source": {
+        "replay": "fixtures/reference trace",
+        "packet": 305,
+        "channel": 116
+      }
+    },
+    {
+      "id": "villager-f-1",
+      "archetype": "Node_Villager_F",
+      "x_cm": -774663.4,
+      "y_cm": 622161.9,
+      "z_cm": 15964.7,
+      "yaw_deg": 180.0,
+      "_source": {
+        "replay": "fixtures/reference trace",
+        "packet": 120,
+        "channel": 24
+      }
+    },
+    {
+      "id": "villager-f-2",
+      "archetype": "Node_Villager_F",
+      "x_cm": -780178.6,
+      "y_cm": 620815.9,
+      "z_cm": 15909.5,
+      "yaw_deg": 45.0,
+      "_source": {
+        "replay": "fixtures/reference trace",
+        "packet": 160,
+        "channel": 43
+      }
+    },
+    {
+      "id": "villager-f-3",
+      "archetype": "Node_Villager_F",
+      "x_cm": -776541.2,
+      "y_cm": 621065.8,
+      "z_cm": 15909.5,
+      "yaw_deg": 180.0,
+      "_source": {
+        "replay": "fixtures/reference trace",
+        "packet": 178,
+        "channel": 51
+      }
+    }
+  ]
+}

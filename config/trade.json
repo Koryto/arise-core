@@ -1,0 +1,35 @@
+{
+    "pack_on_purchase": false,
+    "allow_home_sale": true,
+    "payout_reading": "value_first",
+    "turn_in_days": 7,
+    "sell_window_vendor_def": "starter",
+    "sell_window_nodes": "retail",
+    "vendor_ic_variant": "retail",
+    "station_requires_materials": true,
+    "craft_seconds": 2.0,
+    "craft_tax_percent": 0.1,
+    "station_ic_maps": "viewer",
+    "vendor_ic_maps": "viewer",
+    "dropped_crate_seconds": 43200,
+    "drop_crate_delay_seconds": 0.65,
+    "crate_pickup_seconds": 1.0,
+    "crate_pickup_reach_cm": 500,
+    "probation_takes_dropped_crates": true,
+    "mule_despawn_drops_crates": true,
+    "death_drops_crate": true,
+    "loaded_mule_speed_mult": [1.0, 1.0, 1.0],
+    "full_price_vendor_items": [
+        "Resource_PlayerCommodity_Stolen"
+    ],
+    "crowbar_loot_mult": 2.5,
+    "baghorn_requires_master_husbandry": true,
+    "treasury_income": {
+        "copper_per_unit": {
+            "0x5429e41401d60001": 10,
+            "0x5429e4be552e0002": 100
+        },
+        "crate_sale_tax_tag": "NodeTax.TradeTax",
+        "crate_sale_share": 0.2
+    }
+}

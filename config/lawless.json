@@ -1,0 +1,6 @@
+{
+  "extend_open_ocean": true,
+  "open_ocean_zoi_id": "0x5429e80635190000",
+  "max_height_above_sea_cm": 20000.0,
+  "max_depth_below_sea_cm": 135000.0
+}

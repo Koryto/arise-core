@@ -1,0 +1,8 @@
+{
+  "_doc": "The road buff (docs/mounts.md 'Roads', world/road_network.h). enabled true: a summoned mount on a road holds the road's Road_Tn_Speed_Mount ('Road Swiftness I-IV', 'Trail Swiftness') and its MoveSpeedMult adds the tier's 0.10-0.30, as retail. enabled false: no road is consulted, no road effect is held and every MoveSpeedMult is the Dash's alone, as before roads. A mount is on a road within width/2 + margin_cm of its centre line (144: 644 cm on a 1000 cm road, fitted to five retail crossings) and from below_cm under to above_cm over the centre line's height (retail's box height is not known). join_bridges true (this server's own rule, #1778, docs/mounts.md 'Bridges'): no exported road crosses a bridge, so a world road ending at an abutment is joined across the deck to the road beyond it where the structure collision has a walkable deck all the way; false: the export as it is, the buff off on a bridge. Read at start.",
+  "enabled": true,
+  "margin_cm": 144,
+  "below_cm": 300,
+  "above_cm": 500,
+  "join_bridges": true
+}

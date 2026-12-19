@@ -1,0 +1,32 @@
+name: Feature Request
+description: Propose a generic engine improvement or extension seam for Arise Core
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Arise Core focuses on generic, reusable server-engine capabilities and clean extension seams. Server-specific content or operational policies belong in external modules or overlays.
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Problem / Motivation
+      description: What problem does this solve or what extension seam is missing?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Design
+      description: Outline the API, config schema, wire codec, or CMake seam you have in mind.
+    validations:
+      required: true
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Core Scope Check
+      options:
+        - label: This keeps the core standalone-buildable with `-DAOC_ENABLE_PRIVATE_MODULES=OFF`
+          required: true
+        - label: This requires no proprietary game assets or client files in the repository
+          required: true

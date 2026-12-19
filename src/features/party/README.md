@@ -1,0 +1,10 @@
+# party
+
+The party system: invites, the group and its frame. The group RPCs' codec, the party registry (invites, accept, decline, promote, kick, leave, disband), raids (a converted party: up to 40 members in squads of 8, #527) and party, raid and squad chat. The party frame itself (`ClientUpdateGroup`)
+is `src/net/party_frame.h` (it shows a real party when the registry holds one) and the server's own bot party `src/net/test_bots.h` (docs/party-frame.md).
+Rules, texts and where each comes from: docs/party-system.md. Wire format: docs/party-frame.md, docs/rpc-parameter-wire.md.
+
+- wire/party_rpc_codec.{h,cpp} — PartyRpcCodec: the group RPCs' controller fields (249, 378, 461, 469, 697, 699, 701, 723, 871, 989 and the raid ones 247, 309, 311, 375, 446, 447, 465, 715, 903, 912, 913, 959, 993, and 736 ServerPlaceMarker for the target markers, #1866) with their net_function_table.inc and SDK citations, `read` for the client's (697 and 989 captured, the rest derived), and the S>C writers: `request_join_group` (249, derived, live-confirmed 2026-10-11 for Party), `group_settings` (the captured 301), `request_convert_to_raid` (247), `raid_settings` (309), `squad_settings` (311), `marked_targets` (the controller's MarkedTargets property block, derived)
+- net/party_service.{h,cpp} — PartyService and IPartySink: the in-memory registry (parties by GroupGuid, character index, pending invitations with expiry) and the group RPC handlers, including the group's eight target markers (docs/party-system.md, "Target markers"); `!party probe-invite [party|raid] [inviter]` / `!party info` and the `[Party]` log line of every group RPC the client sends. GameServer's side is `PartyRelay` in net/game_server/game_server.h, game_server.cpp
+- data/party_constants.h — GroupConstants (MaximumPartySize 8, MinimumPartySize 2, MaximumRaidSize 40, MinimumRaidSize 2, MaxRaidSquadSize 8, MaxNumberRaidSquads 10, GroupTimeoutInterval 300000) and kMarkerSlots (the 8 target markers)
+- data/party_notices.h — the callout texts (retail's four, the PartyManager party and raid notices) with namespace, key and source

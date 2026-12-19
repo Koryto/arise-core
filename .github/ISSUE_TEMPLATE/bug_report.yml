@@ -1,0 +1,54 @@
+name: Bug Report
+description: Report a reproducible bug in Arise Core
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please do **not** attach proprietary game files, client binaries, packet captures, or private credentials/keys.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Wire / Protocol / Net
+        - Gameplay Feature
+        - Database / Migrations
+        - Build / CMake / Config
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Configure with `-DAOC_ENABLE_PRIVATE_MODULES=OFF`
+        2. Run `...`
+        3. Observe `...`
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, compiler version, CMake/vcpkg setup, PostgreSQL version (if relevant).
+      placeholder: |
+        - OS: Ubuntu 24.04 / Windows 11
+        - Compiler: GCC 13 / MSVC 2022
+        - Commit SHA:
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log output
+      render: text

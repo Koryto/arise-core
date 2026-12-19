@@ -1,0 +1,19 @@
+{
+  "schema": "recipe-cost-patches/1",
+  "patches": [
+    {
+      "name": "Scribe_T2_Scroll_LeatherworkingXP",
+      "recipe_id": "0x5429e6dbafdc00cd",
+      "general_slot": 1,
+      "item_id": "0x5429e4998fb50002",
+      "quantity": 2
+    },
+    {
+      "name": "Scribe_T3_Scroll_LeatherworkingXP",
+      "recipe_id": "0x5429e6dbafdc00cf",
+      "general_slot": 2,
+      "item_id": "0x5429e4998fb50001",
+      "quantity": 2
+    }
+  ]
+}

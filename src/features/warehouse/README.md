@@ -1,0 +1,14 @@
+# warehouse
+
+The Storage Clerk of a node: the material tabs and the crate tab a player keeps at a node, the item chunks it keeps once for every clerk (#1638), what
+they cost, how items move in and out. Wire format, data and open points: docs/warehouse.md. A freehold's storage chest opens the estate's window (area 2; the retail split: the character's item chunks beside one materials tab of the estate's;
+INFERRED: docs/warehouse.md, section 10; docs/freeholds.md, "The storage chest").
+
+- data/warehouse_catalog.{h,cpp} — WarehouseCatalog: design/warehouses.json (tools/re/warehouse/make_warehouses.py), the
+  definitions each node names, tab and chunk costs and availability gates, the specialized tab kinds (grid and stack modifiers from their override items), and the definition of a freehold's own materials (`kFreeholdStorageDef`; INFERRED; its free item chunks are its gate node's definition's)
+- wire/warehouse_rpc_codec.{h,cpp} — WarehouseRpcCodec: 1012/814/158/754/755/941 read, 239 written and read, 206 and pawn 110 written
+- wire/warehouse_component_codec.{h,cpp} — WarehouseComponentCodec: the WarehouseResourceStorageComponent / NodeItemStorageComponent class exports and creation/update blocks (which OwnerInfo lists a window of each area fills is `lists_for`: area 1 69/70/71 and 73/74, area 2 67/71/73, INFERRED; OwnerInfoCodec::warehouse_properties writes them)
+- storage/warehouse_store.{h,cpp} — WarehouseStore: warehouse_items and warehouse_unlocks (migration 26), warehouse_specializations (100), read and written through the item.warehouse_* functions (148; the server role cannot write the tables); item chunks and their unlocks at node 0, the one item storage of every clerk (`kGlobalItems`, migration 201, #1638); a move shares the inventory save's transaction (PostgresInventoryRepository::with_companion)
+- net/warehouse_service.{h,cpp} — WarehouseService and IWarehouseSink: a window as a WarehouseId over a site (a node's, area 1, or a freehold's own, area 2) that the clerk, the Caravan Master or a freehold's storage chest offers and opens with a 206, a visit, the payloads, moves (deposit, withdrawal, rearranging, stacking, swapping), purchases, specialization (the 941, docs/warehouse.md section 9; a node's window only), the close; a processing station's listing of its node's warehouse (`list_at_station`, `leave_station`) and the Claim to Warehouse planner (`plan_claim`, `adopt_claim`), whose one transaction is GameServer's (net/game_server/processing_warehouse.inl; docs/warehouse.md "Claim to Warehouse")
+
+Fixtures: src/protocol/tools/captured_warehouse_*, written by tools/re/warehouse/extract_warehouse_fixtures.py; `captured_warehouse_owner_info_station_pkt110` (a processing station's F, the ranger's pkt110) was cut from that capture's block trace for the Claim to Warehouse fix.

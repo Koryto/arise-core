@@ -1,0 +1,9 @@
+{
+  "_doc": "The time of day (docs/time-of-day.md). enabled false: each client keeps its own clock from the one ClientSetTime at login, as before; a GM's !time turns the world clock on until the server stops. enabled true: the server's world clock is every client's game time, stated at login and every resend_seconds, its scalars replicated. Always day: enabled true, start_hour 12, frozen true. start_hour is applied when the clock is built and again whenever it changes here. The cycle: day_minutes is the real minutes of the 12 game hours 06:00-18:00 (retail 120, GameTimeScalar 6.0), night_minutes those of 18:00-06:00 (retail 80, GameTimeNightAccelerationScalar 1.5 on top: 9x). scalar / night_scalar state the same as rates and are read only when the minutes key is absent. Read again when the file changes.",
+  "enabled": true,
+  "start_hour": null,
+  "frozen": false,
+  "day_minutes": 120,
+  "night_minutes": 80,
+  "resend_seconds": 10
+}

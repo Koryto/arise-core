@@ -1,0 +1,16 @@
+name: Public Core Audit
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fail-closed public-core leak & RE audit
+        run: python3 scripts/audit_public_core.py --strict-re
+      - name: Docs index unit tests
+        run: python3 -m unittest discover -s scripts -p "test_docs_index.py" -v

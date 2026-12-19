@@ -1,0 +1,40 @@
+{
+    "rarity_quality_floor": {
+        "enabled": false,
+        "floors": { "0": 1, "1": 6, "2": 16, "3": 31, "4": 61, "5": 71, "6": 101 }
+    },
+    "rare_spawn_quota_scale": {
+        "enabled": false,
+        "scale": 1.0
+    },
+    "node_level_spawn_bonus": {
+        "enabled": true,
+        "at_metropolis": { "2": 2.0, "3": 2.0 }
+    },
+    "dynamic_gathering": {
+        "enabled": true,
+        "place_m": 1000,
+        "other_kind_spread": 0.3,
+        "tiers": {
+            "1": { "min": 5, "max": 10 },
+            "2": { "min": 2, "max": 4, "spread": 0.2 },
+            "3": { "min": 1, "max": 2, "spread": 0.2 },
+            "4": { "min": 1, "max": 1, "spread": 0.2 },
+            "5": { "min": 0, "max": 1, "spread": 0.2 }
+        },
+        "kinds": {
+            "Plant_GraveLily": { "min": 1, "max": 2, "spread": 0 },
+            "Stone_Coveglass": { "min": 2, "max": 4, "spread": 0.05 },
+            "Stone_Slate": { "min": 4, "max": 8 },
+            "Plant_Paintbrush": { "min": 2, "max": 4, "spread": 0.05 }
+        },
+        "vacated_block": { "radius_m": 150, "minutes": 120 }
+    },
+    "node_foliage_off_ground": {
+        "enabled": true,
+        "tolerance_cm": 5
+    },
+    "hunting_mix": {
+        "enabled": true
+    }
+}

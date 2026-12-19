@@ -1,0 +1,82 @@
+name: Standalone Core Tests
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: standalone-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-standalone:
+    name: Linux Standalone (19 Core Tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/.vcpkg-cache,readwrite"
+      CCACHE_DIR: "${{ github.workspace }}/.ccache"
+      CCACHE_MAXSIZE: "4G"
+    steps:
+      - name: Free disk space on runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
+          df -h /
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build ccache pkg-config autoconf automake libtool bison flex perl
+
+      - name: Prepare release-only vcpkg triplet
+        run: |
+          mkdir -p "${{ github.workspace }}/.vcpkg-triplets" "${{ github.workspace }}/.vcpkg-cache" "${{ github.workspace }}/.ccache"
+          cat > "${{ github.workspace }}/.vcpkg-triplets/x64-linux-release.cmake" <<'EOF'
+          set(VCPKG_TARGET_ARCHITECTURE x64)
+          set(VCPKG_CRT_LINKAGE dynamic)
+          set(VCPKG_LIBRARY_LINKAGE static)
+          set(VCPKG_CMAKE_SYSTEM_NAME Linux)
+          set(VCPKG_BUILD_TYPE release)
+          EOF
+
+      - name: Cache vcpkg binary archives
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.vcpkg-cache
+          key: vcpkg-ubuntu24-rel-${{ hashFiles('vcpkg.json') }}
+          restore-keys: |
+            vcpkg-ubuntu24-rel-
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ccache-standalone-${{ github.sha }}
+          restore-keys: |
+            ccache-standalone-
+
+      - name: Configure standalone core
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DAOC_ENABLE_PRIVATE_MODULES=OFF \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" \
+            -DVCPKG_OVERLAY_TRIPLETS="${{ github.workspace }}/.vcpkg-triplets" \
+            -DVCPKG_TARGET_TRIPLET=x64-linux-release \
+            -DVCPKG_HOST_TRIPLET=x64-linux-release \
+            -DVCPKG_INSTALL_OPTIONS=--clean-after-build \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+      - name: Build tether_server and standalone core test suite
+        run: |
+          cmake --build build --target tether_server aoc_standalone_tests --parallel 4
+
+      - name: Run standalone core tests
+        run: |
+          ctest --test-dir build -L '^standalone$' --output-on-failure

@@ -1,0 +1,1624 @@
+{
+ "client": "CL439850",
+ "source": "tools/mount_stats.py over a tools/pak blueprint export of the shipped paks; list names from design/stat-initializers.json (docs/mounts.md, \"Health\")",
+ "switches": {
+  "area_hits": true,
+  "target_standing_mounts": false,
+  "item_lock": true,
+  "falls": true,
+  "combat_with_owner": false,
+  "applicable_types": true
+ },
+ "rarity_speed": [1.0, 1.02, 1.04, 1.06, 1.08, 1.10],
+ "classes": {
+  "/Game/GameBlueprints/Mounts/MonsterCoin_Ancients_Leader.MonsterCoin_Ancients_Leader_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "NPC_Base_MonsterCoin",
+    "MonsterCoin_AncientsLeader_Elite_Scalar"
+   ],
+   "death_lifespan": 300.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Aquatic_Shoalskipper_0.Mount_Aquatic_Shoalskipper_0_C": {
+   "level": 19,
+   "level_from": "Mount_Aquatic_Shoalskipper_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Shoalskipper",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 599.0,
+   "swim_cm_s": 920.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Aquatic_Shoalskipper_1_ALT.Mount_Aquatic_Shoalskipper_1_ALT_C": {
+   "level": 19,
+   "level_from": "Mount_Aquatic_Shoalskipper_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Shoalskipper",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 599.0,
+   "swim_cm_s": 920.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Aquatic_Tidesnapper_0.Mount_Aquatic_Tidesnapper_0_C": {
+   "level": 11,
+   "level_from": "Mount_Aquatic_Tidesnapper_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Tidesnapper",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 599.0,
+   "swim_cm_s": 800.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Aquatic_Tidesnapper_1_ALT.Mount_Aquatic_Tidesnapper_1_ALT_C": {
+   "level": 11,
+   "level_from": "Mount_Aquatic_Tidesnapper_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Tidesnapper",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 599.0,
+   "swim_cm_s": 800.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_ArcticProwler.Mount_Flying_ArcticProwler_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Dawnbreaker_0.Mount_Flying_Dawnbreaker_0_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_Dawnbreaker_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_Dawnbreaker"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 1290.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Dawnbreaker_1.Mount_Flying_Dawnbreaker_1_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_Dawnbreaker_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_Dawnbreaker"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 1290.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Dawnbreaker_2.Mount_Flying_Dawnbreaker_2_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_Dawnbreaker_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_Dawnbreaker"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 1290.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Dawnbreaker_3.Mount_Flying_Dawnbreaker_3_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_Dawnbreaker_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_Dawnbreaker"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 1290.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_DrakeOfTheCanopy_0.Mount_Flying_DrakeOfTheCanopy_0_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_DrakeOfTheCanopy_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_DrakeOfTheCanopy"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 1290.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Gryphon_0.Mount_Flying_Gryphon_0_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_Gryphon_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_Gryphon"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 1290.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Gryphon_1.Mount_Flying_Gryphon_1_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_Gryphon_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_Gryphon"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 1290.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Gryphon_2.Mount_Flying_Gryphon_2_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_Gryphon_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_Gryphon"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 1290.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Gryphon_3.Mount_Flying_Gryphon_3_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_Gryphon_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_Gryphon"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 1290.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Gryphon_4.Mount_Flying_Gryphon_4_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_Gryphon_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_Gryphon"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 1290.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Gryphon_5.Mount_Flying_Gryphon_5_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_Gryphon_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_Gryphon"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 1290.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Gryphon_5_Armored.Mount_Flying_Gryphon_5_Armored_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_Gryphon_5_Armored",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_Wyrmling"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 800.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Gryphon_6.Mount_Flying_Gryphon_6_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_Gryphon_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_Gryphon"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 1290.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Gryphon_7.Mount_Flying_Gryphon_7_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_Gryphon_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_Gryphon"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 1290.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Gryphon_8.Mount_Flying_Gryphon_8_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_Gryphon_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_Gryphon"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 1290.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Hippogriff_0.Mount_Flying_Hippogriff_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 800.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Hippogriff_1.Mount_Flying_Hippogriff_1_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 800.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Hippogriff_2.Mount_Flying_Hippogriff_2_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 800.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Pridestrider_0.Mount_Flying_Pridestrider_0_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_Pridestrider_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_Pridestrider"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 1290.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Pridestrider_1.Mount_Flying_Pridestrider_1_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_Pridestrider_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_Pridestrider"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 1290.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Pridestrider_2.Mount_Flying_Pridestrider_2_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_Pridestrider_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_Pridestrider"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 1290.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Pridestrider_3.Mount_Flying_Pridestrider_3_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_Pridestrider_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_Pridestrider"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 1290.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_ThunderingBoltBeast_0.Mount_Flying_ThunderingBoltBeast_0_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_ThunderingBoltBeast_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_ThunderingBoltBeast"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 1290.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_ThunderingBoltBeast_1.Mount_Flying_ThunderingBoltBeast_1_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_ThunderingBoltBeast_1",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_ThunderingBoltBeast"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 1290.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_VeteranAuriteDrake_0.Mount_Flying_VeteranAuriteDrake_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 800.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Wyrmling_0.Mount_Flying_Wyrmling_0_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_Wyrmling_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_Wyrmling"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 1290.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Wyrmling_1.Mount_Flying_Wyrmling_1_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_Wyrmling_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_Wyrmling"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 1290.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Flying_Wyrmling_4.Mount_Flying_Wyrmling_4_C": {
+   "level": 25,
+   "level_from": "Mount_Flying_Wyrmling_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_Wyrmling"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0,
+   "fly_cm_s": 1290.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_AlpineBaghorn_0.Mount_Grounded_AlpineBaghorn_0_C": {
+   "level": 11,
+   "level_from": "Mount_Grounded_Daystrider_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Daystrider"
+   ],
+   "dropped_lists": [
+    "0x5429e56f1fe60000"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 900.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_AmethystBoughbite_0.Mount_Grounded_AmethystBoughbite_0_C": {
+   "level": 11,
+   "level_from": "Mount_Grounded_Daystrider_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Daystrider",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 900.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Bear_0.Mount_Grounded_Bear_0_C": {
+   "level": 5,
+   "level_from": "Mount_Grounded_Bear_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Bear",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 840.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_BeardedBalemane_0.Mount_Grounded_BeardedBalemane_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_BoneStrider.Mount_Grounded_BoneStrider_C": {
+   "level": 15,
+   "level_from": "Mount_Grounded_BoneStrider",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Bonestrider",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 930.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_BoneStrider_1_ALT.Mount_Grounded_BoneStrider_1_ALT_C": {
+   "level": 15,
+   "level_from": "Mount_Grounded_BoneStrider",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Bonestrider",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 930.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Bork_0.Mount_Grounded_Bork_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1050.0,
+   "swim_cm_s": 500.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_BoulderstoneBulldog_0.Mount_Grounded_BoulderstoneBulldog_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1050.0,
+   "swim_cm_s": 500.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_BrewBear.Mount_Grounded_BrewBear_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1050.0,
+   "swim_cm_s": 600.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_CarmineChameleon_0.Mount_Grounded_CarmineChameleon_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1050.0,
+   "swim_cm_s": 500.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_CinderhornSteer_0.Mount_Grounded_CinderhornSteer_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1150.0,
+   "swim_cm_s": 550.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_CorralesFox_0.Mount_Grounded_CorralesFox_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1250.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Croc_0.Mount_Grounded_Croc_0_C": {
+   "level": 15,
+   "level_from": "Mount_Grounded_Croc_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_SandsquallCroc",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 900.0,
+   "swim_cm_s": 440.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_CursedCharger_0.Mount_Grounded_CursedCharger_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Daystrider_0.Mount_Grounded_Daystrider_0_C": {
+   "level": 11,
+   "level_from": "Mount_Grounded_Daystrider_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Daystrider",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 900.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Daystrider_1.Mount_Grounded_Daystrider_1_C": {
+   "level": 11,
+   "level_from": "Mount_Grounded_Daystrider_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Daystrider",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 900.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Deer_0.Mount_Grounded_Deer_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Dredgehorn.Mount_Grounded_Dredgehorn_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1050.0,
+   "swim_cm_s": 500.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_DrillSpider_0.Mount_Grounded_DrillSpider_0_C": {
+   "level": 19,
+   "level_from": "Mount_Grounded_DrillSpider_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Scorpion",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 500.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_DynastyBeetle.Mount_Grounded_DynastyBeetle_C": {
+   "level": 21,
+   "level_from": "Mount_Grounded_DynastyBeetle",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "dropped_lists": [
+    "0x5429e79123311253"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_EbonOmen_0.Mount_Grounded_EbonOmen_0_C": {
+   "level": 21,
+   "level_from": "Mount_Grounded_EbonOmen_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_EbonOmen",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Flailrunner_0.Mount_Grounded_Flailrunner_0_C": {
+   "level": 23,
+   "level_from": "Mount_Grounded_Flailrunner_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Flailrunner",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1020.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_FoxOfThePyre_0.Mount_Grounded_FoxOfThePyre_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1250.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_FrayedCopse_0.Mount_Grounded_FrayedCopse_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1050.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_GiantBullywog_0.Mount_Grounded_GiantBullywog_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1050.0,
+   "swim_cm_s": 500.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_GlimmeringGeode_0.Mount_Grounded_GlimmeringGeode_0_C": {
+   "level": 25,
+   "level_from": "Mount_Grounded_GlimmeringGeode_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "dropped_lists": [
+    "0x5429e79123401258"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_GraveBeast_0.Mount_Grounded_GraveBeast_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1050.0,
+   "swim_cm_s": 500.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_GraveyardGolem_0.Mount_Grounded_GraveyardGolem_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1050.0,
+   "swim_cm_s": 500.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Guarden_0.Mount_Grounded_Guarden_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1050.0,
+   "swim_cm_s": 500.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Hippo.Mount_Grounded_Hippo_C": {
+   "level": 15,
+   "level_from": "Mount_Grounded_Hippo",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Hippo",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 870.0,
+   "swim_cm_s": 480.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Horse_0.Mount_Grounded_Horse_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Horse",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 810.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Horse_1.Mount_Grounded_Horse_1_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Horse",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 810.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Horse_2.Mount_Grounded_Horse_2_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Horse",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 810.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Horse_3.Mount_Grounded_Horse_3_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Horse",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 810.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Horse_4.Mount_Grounded_Horse_4_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Horse",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 810.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_JadedDrudger_0.Mount_Grounded_JadedDrudger_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 550.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Kirin_0.Mount_Grounded_Kirin_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1400.0,
+   "swim_cm_s": 500.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Kirin_1.Mount_Grounded_Kirin_1_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1350.0,
+   "swim_cm_s": 800.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_LightfootLeverit_0.Mount_Grounded_LightfootLeverit_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1050.0,
+   "swim_cm_s": 500.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_MaelstromsCrown_0.Mount_Grounded_MaelstromsCrown_0_C": {
+   "level": 25,
+   "level_from": "Mount_Grounded_GlimmeringGeode_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "dropped_lists": [
+    "0x5429e79123401258"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_MidnightMare_0.Mount_Grounded_MidnightMare_0_C": {
+   "level": 19,
+   "level_from": "Mount_Grounded_MidnightMare_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "dropped_lists": [
+    "0x5429e7065bbb06da"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Moonstrider_0.Mount_Grounded_Moonstrider_0_C": {
+   "level": 11,
+   "level_from": "Mount_Grounded_Daystrider_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Daystrider",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 900.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Mule_AlpineBaghorn.Mount_Grounded_Mule_AlpineBaghorn_C": {
+   "level": 25,
+   "level_from": "Mount_Grounded_Mule_AlpineBaghorn",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Mule_?strider",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 720.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Mule_Base.Mount_Grounded_Mule_Base_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Mule_Daystrider.Mount_Grounded_Mule_Daystrider_C": {
+   "level": 5,
+   "level_from": "Mount_Grounded_Mule_Daystrider",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Mule_Daystrider",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Mule_Moonstrider.Mount_Grounded_Mule_Moonstrider_C": {
+   "level": 15,
+   "level_from": "Mount_Grounded_Mule_Moonstrider",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Mule_Moonstrider",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_NobleWarhorn_0.Mount_Grounded_NobleWarhorn_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1250.0,
+   "swim_cm_s": 500.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Oathbearer_0.Mount_Grounded_Oathbearer_0_C": {
+   "level": 18,
+   "level_from": "Mount_Grounded_Oathbearer_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "dropped_lists": [
+    "0x5429e7065bc306dc"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_ObsidianStallion_0.Mount_Grounded_ObsidianStallion_0_C": {
+   "level": 19,
+   "level_from": "Mount_Grounded_ObsidianStallion_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "dropped_lists": [
+    "0x5429e7065bc006db"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Otter_0.Mount_Grounded_Otter_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 700.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Otter_1.Mount_Grounded_Otter_1_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 700.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Otter_2.Mount_Grounded_Otter_2_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 700.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Otter_3.Mount_Grounded_Otter_3_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 700.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_PallasCat_0.Mount_Grounded_PallasCat_0_C": {
+   "level": 7,
+   "level_from": "Mount_Grounded_PallasCat_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_PallasCat",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 870.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_PlumedHalberdier_0.Mount_Grounded_PlumedHalberdier_0_C": {
+   "level": 24,
+   "level_from": "Mount_Grounded_PlumedHalberdier_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "dropped_lists": [
+    "0x5429e7065b9b06d2"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_ProtectorsPride_0.Mount_Grounded_ProtectorsPride_0_C": {
+   "level": 25,
+   "level_from": "Mount_Grounded_ProtectorsPride_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_ProtectorsPride",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1050.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_ProtectorsPride_1_ALT.Mount_Grounded_ProtectorsPride_1_ALT_C": {
+   "level": 25,
+   "level_from": "Mount_Grounded_ProtectorsPride_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_ProtectorsPride",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1050.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_ProwlerOfPerdition_0.Mount_Grounded_ProwlerOfPerdition_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Ram_0.Mount_Grounded_Ram_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 810.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Ramstrider_0.Mount_Grounded_Ramstrider_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 550.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Raptor_0.Mount_Grounded_Raptor_0_C": {
+   "level": 10,
+   "level_from": "Mount_Grounded_Raptor_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "dropped_lists": [
+    "0x5429e707bad30352"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 930.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Raptor_Armored.Mount_Grounded_Raptor_Armored_C": {
+   "level": 15,
+   "level_from": "Mount_Grounded_Raptor_Armored",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Raptor",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 930.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_RunicSteed_0.Mount_Grounded_RunicSteed_0_C": {
+   "level": 19,
+   "level_from": "Mount_Grounded_RunicSteed_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "dropped_lists": [
+    "0x5429e7065bb606d8"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Scalerunner_0.Mount_Grounded_Scalerunner_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Scalerunner",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 480.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Scalerunner_1_ALT.Mount_Grounded_Scalerunner_1_ALT_C": {
+   "level": 25,
+   "level_from": "Mount_Grounded_Scalerunner_1_ALT",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Scalerunner",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 480.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_ScorpionBroodling_0.Mount_Grounded_ScorpionBroodling_0_C": {
+   "level": 9,
+   "level_from": "Mount_Grounded_ScorpionBroodling_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base",
+    "Mount_ScorpionBroodling"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Scorpion_0.Mount_Grounded_Scorpion_0_C": {
+   "level": 17,
+   "level_from": "Mount_Grounded_Scorpion_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Scorpion",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 960.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Scorpion_1.Mount_Grounded_Scorpion_1_C": {
+   "level": 17,
+   "level_from": "Mount_Grounded_Scorpion_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Scorpion",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 960.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Scorpix_0.Mount_Grounded_Scorpix_0_C": {
+   "level": 19,
+   "level_from": "Mount_Grounded_Scorpix_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Scorpion",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Scorpix_1.Mount_Grounded_Scorpix_1_C": {
+   "level": 19,
+   "level_from": "Mount_Grounded_Scorpix_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Scorpion",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_ShatterClaw_0.Mount_Grounded_ShatterClaw_0_C": {
+   "level": 20,
+   "level_from": "Mount_Grounded_ShatterClaw_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "dropped_lists": [
+    "0x5429e7065b6706cd"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_ShellOfTheAncients_0.Mount_Grounded_ShellOfTheAncients_0_C": {
+   "level": 19,
+   "level_from": "Mount_Grounded_ShellOfTheAncients_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "dropped_lists": [
+    "0x5429e7065b9206d0"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Skinwalker_0.Mount_Grounded_Skinwalker_0_C": {
+   "level": 12,
+   "level_from": "Mount_Grounded_Skinwalker_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Skinwalker",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 900.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_StagOfBoughs_0.Mount_Grounded_StagOfBoughs_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1150.0,
+   "swim_cm_s": 500.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_StallionPrime_0.Mount_Grounded_StallionPrime_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1050.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_StallionPrime_1.Mount_Grounded_StallionPrime_1_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1050.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Stallion_0.Mount_Grounded_Stallion_0_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 1050.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_TerrorBird_0.Mount_Grounded_TerrorBird_0_C": {
+   "level": 20,
+   "level_from": "Mount_Grounded_TerrorBird_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_TerrorBird",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 990.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Tidebreaker_0.Mount_Grounded_Tidebreaker_0_C": {
+   "level": 11,
+   "level_from": "Mount_Grounded_Tidebreaker_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Tidebreaker",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 720.0,
+   "swim_cm_s": 640.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Tidebreaker_1_ALT.Mount_Grounded_Tidebreaker_1_ALT_C": {
+   "level": 11,
+   "level_from": "Mount_Grounded_Tidebreaker_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Tidebreaker",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 720.0,
+   "swim_cm_s": 640.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_TimelessTerrapin_0.Mount_Grounded_TimelessTerrapin_0_C": {
+   "level": 25,
+   "level_from": "Mount_Grounded_TimelessTerrapin_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "dropped_lists": [
+    "0x5429e7065b6c06cf"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_VerdantVoyager_0.Mount_Grounded_VerdantVoyager_0_C": {
+   "level": 25,
+   "level_from": "Mount_Grounded_VerdantVoyager_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_VerdantVoyager",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 780.0,
+   "swim_cm_s": 760.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_VeshanKomodo_0.Mount_Grounded_VeshanKomodo_0_C": {
+   "level": 24,
+   "level_from": "Mount_Grounded_VeshanKomodo_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Base"
+   ],
+   "dropped_lists": [
+    "0x5429e7065b6a06ce"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 600.0,
+   "swim_cm_s": 520.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_WispWhelk_0.Mount_Grounded_WispWhelk_0_C": {
+   "level": 11,
+   "level_from": "Mount_Grounded_Daystrider_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Daystrider",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 900.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/GameBlueprints/Mounts/Mount_Grounded_Wolf_0.Mount_Grounded_Wolf_0_C": {
+   "level": 8,
+   "level_from": "Mount_Grounded_Wolf_0",
+   "stat_lists": [
+    "CombatStats",
+    "Mount_Wolf",
+    "Mount_Base"
+   ],
+   "death_lifespan": 5.0,
+   "run_cm_s": 870.0,
+   "swim_cm_s": 400.0
+  },
+  "/Game/Vehicle/Naval/BP_NavalVehicleBase.BP_NavalVehicleBase_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "NavalVehicleBaseStats"
+   ]
+  },
+  "/Game/Vehicle/Naval/Caravel/BP_CaravelBase.BP_CaravelBase_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "CaravelStats"
+   ]
+  },
+  "/Game/Vehicle/Naval/Caravel/BP_NodeCaravel.BP_NodeCaravel_C": {
+   "level": 1,
+   "level_from": "default (1)",
+   "stat_lists": [
+    "CombatStats",
+    "CaravelStats"
+   ]
+  }
+ },
+ "typed_hits_source": "tools/mount_hit_types.py over CacheDB.dbc.pristine-59c1040b: ApplicableTypes by member name (tools/re/cdb_struct.py rows, as tools/re/cachedb_lingering.py reads it), 3575 hits read, 0 unread; a hit not named here is 0",
+ "typed_hits": {
+  "Ancient_Panic_CheckFriendly_FriendHit": {
+   "hit_id": "0x5429e8d495150b51",
+   "applicable_types": 1
+  },
+  "BanditPirateCaptain_SeaShanty_Hit": {
+   "hit_id": "0x5429e7d076ad0bb7",
+   "applicable_types": 2
+  },
+  "Bard_Dance_Nimble_LingerOverlap": {
+   "hit_id": "0x5429e6acbf8b024d",
+   "applicable_types": 3
+  },
+  "Bard_Dance_Nimble_LingerTick": {
+   "hit_id": "0x5429e592fbdc00db",
+   "applicable_types": 3
+  },
+  "Bard_Flourish_Allies": {
+   "hit_id": "0x5429e720e3d810f2",
+   "applicable_types": 3
+  },
+  "Bard_Misc_GetOffTheStage": {
+   "hit_id": "0x5429e5c4f9660064",
+   "applicable_types": 3
+  },
+  "Bard_QuickWit_Jest": {
+   "hit_id": "0x5429e5e799ae10ee",
+   "applicable_types": 3
+  },
+  "Bard_ResonantWeapon_End_Epic_Projectile": {
+   "hit_id": "0x5429e7f93e0d6101",
+   "applicable_types": 3
+  },
+  "Bard_Saga_HorrorsUnknown_Hit": {
+   "hit_id": "0x5429e5d8b12d0062",
+   "applicable_types": 3
+  },
+  "Bard_Saga_RTV_Hit": {
+   "hit_id": "0x5429e63a45f91c28",
+   "applicable_types": 3
+  },
+  "Bard_Saga_RTV_Hit_1": {
+   "hit_id": "0x5429e63ba2450c19",
+   "applicable_types": 3
+  },
+  "Bear_Enraged_Roar_Hit": {
+   "hit_id": "0x5429e73345810001",
+   "applicable_types": 3
+  },
+  "Bear_Enraged_Roar_Self_Hit": {
+   "hit_id": "0x5429e73362700001",
+   "applicable_types": 3
+  },
+  "ConstructDunzenkell_Fighter_ClobberingSwing_Hit": {
+   "hit_id": "0x5429e889082d0007",
+   "applicable_types": 3
+  },
+  "ConstructDunzenkell_Fighter_HammerSwings_Hit": {
+   "hit_id": "0x5429e8890a050008",
+   "applicable_types": 3
+  },
+  "Dunir_Fighter_ClobberingSwing_Hit": {
+   "hit_id": "0x5429e73f29c807a7",
+   "applicable_types": 3
+  },
+  "Dunir_Fighter_HammerSwings_Hit": {
+   "hit_id": "0x5429e73f201c0752",
+   "applicable_types": 3
+  },
+  "Dunir_ForgelordZammer_OvercurseExplosion_Enemy_Hit": {
+   "hit_id": "0x5429e797adc40a51",
+   "applicable_types": 3
+  },
+  "Dunir_Magical_OvercurseExplosion_Enemy_Hit": {
+   "hit_id": "0x5429e73f367e089b",
+   "applicable_types": 3
+  },
+  "Dunir_OvercurseExplosion_EffectCounting_Hit": {
+   "hit_id": "0x5429e7409749003e",
+   "applicable_types": 1
+  },
+  "Dunir_Physical_OvercurseExplosion_Enemy_Hit": {
+   "hit_id": "0x5429e797c29b0ca8",
+   "applicable_types": 3
+  },
+  "General_Drowning_Hit": {
+   "hit_id": "0x5429e86e41d20001",
+   "applicable_types": 1
+  },
+  "Gorilla_PumpedUp_Hit": {
+   "hit_id": "0x5429e7ed76ca008b",
+   "applicable_types": 2
+  },
+  "Mage_ConeOfCold_Hit_Passive": {
+   "hit_id": "0x5429e644f4ed0b59",
+   "applicable_types": 3
+  },
+  "Mycellion_MoldyAir_Initial_Hit": {
+   "hit_id": "0x5429e731fa920054",
+   "applicable_types": 1
+  },
+  "Mycellion_MoldyLungs_DotHit": {
+   "hit_id": "0x5429e73200db0058",
+   "applicable_types": 3
+  },
+  "Mycellion_MoldyLungs_Effect_Hit": {
+   "hit_id": "0x5429e73201390059",
+   "applicable_types": 3
+  },
+  "Ranger_Strider": {
+   "hit_id": "0x5429e601fdbb0273",
+   "applicable_types": 3
+  },
+  "Relic_Uncommon_Kreeok_Totem_ActiveMod_Tick": {
+   "hit_id": "0x5429e8499e31006d",
+   "applicable_types": 1
+  },
+  "RockElemental_Giant_RollingRumble_Rolling_Hit": {
+   "hit_id": "0x5429e7b86b570004",
+   "applicable_types": 3
+  },
+  "Tank_Charge_Knockback_Hit": {
+   "hit_id": "0x5429e5dc9c320819",
+   "applicable_types": 3
+  },
+  "Tank_Grapple_Teleport_Hit": {
+   "hit_id": "0x5429e88bdc3a08ae",
+   "applicable_types": 3
+  },
+  "Test_EffectStackLimitHit": {
+   "hit_id": "0x5429e7cb260c0001",
+   "applicable_types": 3
+  },
+  "Vehicle_Naval_Anchor": {
+   "hit_id": "0x5429e91ac4d50001",
+   "applicable_types": 4
+  }
+ }
+}

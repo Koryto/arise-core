@@ -1,0 +1,18 @@
+{
+    "_sources": {
+        "enabled": "The off switch (docs/mayor-elections.md section 6). false, or no file: no election runs, 397 and 763 stay unhandled and every 209 is byte-identical to the one sent before elections existed; the mayors stay what player.node_roles holds",
+        "first_election_delay_s": "The wait between a node reaching Village (level 3) and its first registration: defaults to one week (per public Alpha-1 developer notes). With calendar_only a node with no mayor waits it too, then joins the calendar's next registration. Without it, only a node with a mayor seated waits it while empty_seat_windows is on",
+        "minimum_citizens": "null: each node's own mayorVoteMinimumCitizens (CacheDB t57, design/mayor-elections.json: 10 for every Verra settlement). A number overrides it for every node, this server's choice (a small server's Village may never reach 10). No registration opens below it (INFERRED)",
+        "first_time_overrides": "null: Scientific_Election_Definition's FirstTime* seconds (CacheDB t59: 86400 registration, 86400 voting, 10 results), used for a first and an unscheduled election. An object {registration_s, election_s, results_s} overrides them, this server's choice",
+        "empty_seat_windows": "NOT retail, this server's choice (docs/mayor-elections.md section 4): the windows of a cycle on a node with no mayor, {registration_s, election_s, results_s}. With it on, such a node also skips first_election_delay_s, a cycle found running on it shrinks to them, a vote that opened in downtime with no ballot runs them in full, and a rolling registration tells the town once. first_time_overrides wins over it. null: the whole rule off, so such a node waits, votes on the first-time windows and is told at every step of a rolling registration. A node with a mayor seated keeps retail's windows and calendar either way",
+        "calendar_only": "NOT retail, this server's choice (owner's decision 2026-12-03: \"alle mayor wahlen gleichzeitig wie in retail\"): every node's mayoral election runs on the one global calendar (SEEN, docs/mayor-elections.md section 2). A node with no mayor waits for the calendar's next registration (joining one that is running) instead of a first or unscheduled election of its own, and nobody standing leaves the seat to the calendar's next cycle. A vote that fell entirely inside downtime still reopens once, and a GM's !election stays off the calendar. Needs empty_seat_windows null (refused otherwise). CacheDB has FirstTime* fields (SEEN, t59), so whether retail ever ran a first election off the calendar is UNKNOWN. false or absent: a node with no mayor holds its own first and unscheduled elections (empty_seat_windows decides their windows)",
+        "ban_check_s": "How often the mayors' accounts are read for a ban (account.status_of, migration 88): a banned mayor is vacated and an unscheduled election follows. This server's choice"
+    },
+    "enabled": true,
+    "first_election_delay_s": 604800,
+    "minimum_citizens": null,
+    "first_time_overrides": null,
+    "calendar_only": true,
+    "empty_seat_windows": null,
+    "ban_check_s": 300
+}

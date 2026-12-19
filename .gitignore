@@ -1,0 +1,189 @@
+# ──────────────────────────────────────────────────────────────────────────
+# Secrets / private keys — NEVER commit these
+# ──────────────────────────────────────────────────────────────────────────
+certs/*.key
+certs/*.pem
+certs/server.crt
+certs/ca.crt
+certs/*.srl
+certs/*.csr
+*.p12
+*.pfx
+.env
+.env.local
+secrets.json
+
+# ──────────────────────────────────────────────────────────────────────────
+# Replay analysis outputs (large, regen-able from source binaries)
+# ──────────────────────────────────────────────────────────────────────────
+tools/replay_decoded.txt
+tools/replay_full_analysis.txt
+tools/replay_asset_paths.txt
+tools/replay_netguid_map.txt
+tools/replay_strings_all.txt
+tools/netguid_splice_plan.txt
+src/protocol/tools/replay_full.jsonl
+src/protocol/tools/ranger.jsonl
+src/protocol/tools/ranger_phase1.json
+src/protocol/tools/newnode.jsonl
+src/protocol/tools/newnode_aoc.jsonl
+src/protocol/tools/newnode_phase1.json
+src/protocol/tools/bard_login.jsonl
+
+# ──────────────────────────────────────────────────────────────────────────
+# Local tool state and one-off RE scratch
+# ──────────────────────────────────────────────────────────────────────────
+.claude/
+CLAUDE.md
+AGENTS.md
+src/protocol/tools/_*
+pcaps/
+# ──────────────────────────────────────────────────────────────────────────
+# Build outputs
+# ──────────────────────────────────────────────────────────────────────────
+build/
+build-clean/
+build-tsan/
+build-asan/
+out/
+cmake-build-*/
+*.obj
+*.o
+*.a
+*.lib
+*.dll
+!prebuilt/**/*.dll
+*.exe
+*.pdb
+*.ilk
+*.exp
+*.idb
+
+# Don't track built binaries in dist/ — rebuild locally via scripts/build.ps1
+dist/
+
+# ──────────────────────────────────────────────────────────────────────────
+# vcpkg
+# ──────────────────────────────────────────────────────────────────────────
+vcpkg_installed/
+vcpkg-manifest-install.log
+
+# ──────────────────────────────────────────────────────────────────────────
+# CMake
+# ──────────────────────────────────────────────────────────────────────────
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+compile_commands.json
+CMakeSettings.json
+Testing/
+_deps/
+
+# ──────────────────────────────────────────────────────────────────────────
+# Visual Studio / MSBuild (generated; CMake is the source of truth)
+# ──────────────────────────────────────────────────────────────────────────
+*.sln
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+*.suo
+*.VC.db
+*.ipch
+.vs/
+x64/
+Debug/
+Release/
+RelWithDebInfo/
+MinSizeRel/
+
+# ──────────────────────────────────────────────────────────────────────────
+# VS Code / CLion / IDE
+# ──────────────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.code-workspace
+.clangd/
+
+# ──────────────────────────────────────────────────────────────────────────
+# Python — RE tooling
+# ──────────────────────────────────────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.egg-info/
+
+# ──────────────────────────────────────────────────────────────────────────
+# Runtime files — generated during gameplay, not part of the codebase
+# ──────────────────────────────────────────────────────────────────────────
+logs/
+*.log
+*.log.*
+capture-*.jsonl
+emulator.db
+emulator.db-shm
+emulator.db-wal
+active_account.kv
+characters.json
+
+# ──────────────────────────────────────────────────────────────────────────
+# Editor / OS cruft
+# ──────────────────────────────────────────────────────────────────────────
+*.swp
+*.bak
+*.tmp
+*.orig
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ──────────────────────────────────────────────────────────────────────────
+# Local-only config overrides (each dev can have their own)
+# ──────────────────────────────────────────────────────────────────────────
+config/local.json
+config/*.local.json
+.env
+.env.local
+
+# ──────────────────────────────────────────────────────────────────────────
+# Captured packet dumps (experimental; not authoritative)
+# Keep the canonical fixtures under fixtures/ and src/protocol/tools/
+# but don't accidentally commit large debug captures.
+# ──────────────────────────────────────────────────────────────────────────
+dump_*.bin
+capture_*.bin
+*.pcap
+*.pcapng
+Dumped*.txt
+
+# ──────────────────────────────────────────────────────────────────────────
+# Intermediate CSV analysis output — regenerated on-demand
+# ──────────────────────────────────────────────────────────────────────────
+*.csv
+
+# Combined root bundle produced locally for pointing a client at the emulator CA
+certs/roots_with_emu_ca.pem
+
+
+# ──────────────────────────────────────────────────────────────────────────
+# Windows WSL Development artifacts
+# ──────────────────────────────────────────────────────────────────────────
+tether.err
+tether.out
+tether.pid
+
+# ──────────────────────────────────────────────────────────────────────────
+# tools/offline/foliage_extract (.NET) — build output only, dotnet run
+# writes it into the repo dir when the container is invoked
+# ──────────────────────────────────────────────────────────────────────────
+tools/offline/foliage_extract/bin/
+tools/offline/foliage_extract/obj/
+
+# The world population, unpacked from assets/populations/world.tar.xz (Git LFS) at build time
+# (cmake/deploy_population.cmake, docs/monster-population.md).
+config/monsters/populations/world.json
+# The node layouts' own population, unpacked from assets/populations/node-layouts.tar.xz (Git LFS) at build time
+config/monsters/populations/node-layouts.json
+
+# Investigation output stays on the developer's machine.
+/artifacts/

@@ -1,0 +1,17 @@
+{
+  "_comment": "Item durability's switches (world/durability_settings.h, docs/durability.md 'Switches'). Read again whenever this file changes. Retail is the default, except broken_tool_refused (see its note); every key marked INFERRED in _notes is this server's reading of something no observations shows, and can be turned off here. AFK fishing's rod wear has its own switch (config/fishing.json durability_loss).",
+  "_notes": {
+    "tool_wear": "retail: a completed harvest takes the interaction's own DurabilityLossFormula off the worn tool and sends one 302 (axe -2 on a Juvenile tree, -1 on an Adult one; pickaxe, sickle and bow -1). Off for long play tests.",
+    "broken_tool_refused": "INFERRED, and off until the vendor Repair live check passes (docs/durability.md 'Live check'). No observations harvests with a broken tool; the retail basis is the client's EAbilityFailureType::BrokenFishingRod (48): retail refuses fishing with a broken rod, so a broken axe, pickaxe, sickle or bow presumably refuses the harvest too (on: a bare 175 and a callout). Off, a broken tool still harvests and is not worn below 0. Why off for now: the starter Crude tools hold 37.5 (about 19 Juvenile or 37 Adult trees), and a vendor Repair has not been run on the live client.",
+    "death_wear": "retail: a death takes UniversalDurabilityLoss (10% of the item's MaxDurability for a non-combatant, at least 1, in whole points) off every worn piece in slots 1..21 and sends one 302. observations show slots 5, 6, 15, 19 and 20 worn and the tools untouched; the rest of 1..21 is INFERRED from 'all equipped items'. Gathering tools, bags, the crate and cosmetics are not worn by a death.",
+    "broken_gear_gives_stats": "INFERRED, and off since R14-4 ('Broken gear still applies stats when durability is red', docs/durability.md 'Broken'). No observations shows a broken item's stats. Off, a broken item (durability 0) stays worn, as retail's repair observations show, and grants nothing until it is repaired: not its stats, not its enchantment's bonus, and it is no piece of a set, so a set cell or set effect it completed comes off too; a broken shield is no shield to the block stats (BlockChance from 0, BlockMitigation from 0.9). The crate on the back is the one exception: it keeps its slow (its MoveSpeedMult, -0.5 or -0.9) at 0. On brings the old behaviour back: a broken item keeps its stats. Mind the starter gear: it holds 11, a death wears 10% of the max (at least 1), so eleven deaths break it; a vendor Repair or GM !repair mends it. A change reaches everyone online at once.",
+    "vendor_repair": "retail: Repair at a vendor (685 EVendorOperations 4) sets each named worn item back to its MaxDurability, debits retail UniversalRepairModifier copper from the wallet, and sends 302 + 266.",
+    "repair_cost_scale": "Server-side multiplier on vendor repair copper cost (1.0 = retail UniversalRepairModifier)."
+  },
+  "tool_wear": true,
+  "broken_tool_refused": false,
+  "death_wear": true,
+  "broken_gear_gives_stats": false,
+  "vendor_repair": true,
+  "repair_cost_scale": 1.0
+}
