@@ -37,7 +37,7 @@ struct DeployedAt {
     /// TargetTransform's translation, centimetres -- the FLOOR the player put the deployable on -- and its yaw in degrees, in [0, 360).
     double x_cm = 0, y_cm = 0, z_cm = 0, yaw_deg = 0;
     /// When the wagon opens, in seconds of the SYNCHRONIZED clock (GameServer::synchronized_seconds: Unix time less the game clock's epoch, the clock every cooldown, effect and
-    /// ActivationTime is on), stored as the column's timestamptz exactly as the gatherable spawns' timers are (docs/persistence.md): the placement's own second plus 118.
+    /// ActivationTime is on), stored as the column's timestamptz in Unix seconds as the gatherable spawns' timers are (migration 232): the placement's own second plus 118.
     double due_at = 0;
 
     bool operator==(const DeployedAt&) const = default;

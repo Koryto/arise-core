@@ -101,16 +101,15 @@ struct ProcessingJobRecord {
 class ProcessingJobStore {
 public:
     /// The encoding `state` is stored in (migration 18, `processing_jobs.format`): 1 = CraftItemStateCodec::write_state
-    /// with the rolls always written; 2 = the same, its start_time on the synchronized clock of aoc::world::GameClock
-    /// (format 1 held Unix seconds; load converts a format-1 row and writes it back as 2, migration 19 converts the
-    /// `effective_start` column); 3 = the same, its start_time on the clock of GameClock::kEpoch, where 2's is on the clock
-    /// of GameClock::kPreviousEpoch (load converts a format-2 row and writes it back as 3, migration 232 converts the
-    /// `effective_start` column). Bump it with a codec change that old rows do not survive, or with the next re-epoch.
+    /// with the rolls always written, its start_time in Unix seconds; 2 = the same, its start_time on the clock of
+    /// GameClock::kFixedEpoch; 3 = the same, its start_time in Unix seconds again (migration 232 moved every stored time
+    /// to Unix, `effective_start` included). load reads all three and writes a format 1 or 2 row back as 3. Bump it with
+    /// a codec change that old rows do not survive.
     /// A state of format 2 or later may be followed, from its next whole byte, by the job's base output (`encode_state`):
     /// a row without it reads as before, and a server that knows nothing of it stops reading at the state's end, so
     /// neither side needs a bump.
     static constexpr int kStateFormat = 3;
-    static constexpr int kPreviousEpochStateFormat = 2;
+    static constexpr int kFixedEpochStateFormat = 2;
     static constexpr int kUnixStateFormat = 1;
     /// The tag byte that opens the base output after the state: then the item (u64) and the quality (u32), little-endian.
     static constexpr uint8_t kBaseTag = 1;

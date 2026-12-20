@@ -70,9 +70,10 @@ int main() {
         track.track_quest = 0x5429e90dec930002ULL;   // above 2^62: the numeric column holds it
         track.instance = kGuidA;
         track.blacklisted = false;
-        track.started_at = 12901184.530915573;
+        // Kept in Unix seconds (migration 232), where a double holds 2^-21 s: these fractions survive to the last bit.
+        track.started_at = 12901184.53125;
         track.reward = 3;
-        track.milestone_at = {12912538.326, -1, 13070227.45, -1};
+        track.milestone_at = {12912538.25, -1, 13070227.375, -1};
         track.milestones_paid = 1;
         DestinyTaskRow done, running;
         done.task_quest = 0x5429e91daf351588ULL;
@@ -112,7 +113,7 @@ int main() {
         store.save(kAnna, {track}, {running});
         const auto again = store.load(kAnna);
         check(again.tracks.size() == 1 && again.tracks[0].reward == 4 && again.tracks[0].blacklisted && again.tracks[0].instance == kGuidA &&
-                  again.tracks[0].started_at == 12901184.530915573,
+                  again.tracks[0].started_at == 12901184.53125,
               "an update changes the numbers, not the identity of the row");
         check(again.tasks.size() == 2, "the task that was not saved again is kept");
         store.save(kAnna, {}, {});   // nothing to save is nothing

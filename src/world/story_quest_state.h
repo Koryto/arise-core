@@ -1695,15 +1695,31 @@ inline std::optional<std::vector<std::pair<std::string, uint32_t>>> story_turn_i
 
 // ---- the store's shape (storage/postgres/story_quest_store.h) ------------------------------------------
 
-/// A stored quest's times on the synchronized clock (world/game_clock.h): a
-/// row written before migration 46 holds Unix seconds in started_at,
-/// completed_at and each objective's started_at, and GameClock::from_unix
-/// moves them as the row is read. A time already on that clock, a
-/// completed_at of 0 and an objective's -1 (never activated) stay as they are.
+/// A stored quest's times on the synchronized clock (world/game_clock.h): the row holds Unix seconds (migration 232)
+/// in started_at, completed_at, each objective's started_at and a treasure pile's expires_at, moved as the row is
+/// read with one offset, so the restore checks that compare them (validate_treasure_binding) hold for an old quest
+/// too. A completed_at of 0 and an objective's -1 (never activated) stay as they are.
 inline void story_quest_times_from_unix(StoryQuestInstance& q) {
-    q.started_at = GameClock::from_unix(q.started_at);
-    q.completed_at = GameClock::from_unix(q.completed_at);
-    for (auto& objective : q.objectives) objective.started_at = GameClock::from_unix(objective.started_at);
+    double earliest = q.started_at;
+    const auto consider = [&](double t) {
+        if (t > GameClock::kUnixFloor && !(earliest > GameClock::kUnixFloor && earliest <= t)) earliest = t;
+    };
+    consider(q.completed_at);
+    for (const auto& objective : q.objectives) consider(objective.started_at);
+    if (q.treasure && q.treasure->pile) consider(q.treasure->pile->expires_at);
+    const double offset = GameClock::unix_offset(earliest);
+    q.started_at = GameClock::from_unix(q.started_at, offset);
+    q.completed_at = GameClock::from_unix(q.completed_at, offset);
+    for (auto& objective : q.objectives) objective.started_at = GameClock::from_unix(objective.started_at, offset);
+    if (q.treasure && q.treasure->pile) q.treasure->pile->expires_at = GameClock::from_unix(q.treasure->pile->expires_at, offset);
+}
+
+/// The inverse, as the row is written.
+inline void story_quest_times_to_unix(StoryQuestInstance& q) {
+    q.started_at = GameClock::to_unix(q.started_at);
+    q.completed_at = GameClock::to_unix(q.completed_at);
+    for (auto& objective : q.objectives) objective.started_at = GameClock::to_unix(objective.started_at);
+    if (q.treasure && q.treasure->pile) q.treasure->pile->expires_at = GameClock::to_unix(q.treasure->pile->expires_at);
 }
 
 /// The objectives column: the objectives as an array -- or, once the quest

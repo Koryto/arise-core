@@ -20,6 +20,7 @@
 #include "storage/postgres/schema.h"
 #include "storage/postgres/stabled_ship_store.h"
 #include "world/boats/stabled_vehicles.h"
+#include "world/game_clock.h"
 
 #include <cstdint>
 #include <cstdlib>
@@ -157,7 +158,9 @@ int main() {
 
         // The ship's row refused (a CHECK, as a real database refuses a row): the hull and the copper, which ran
         // before it in the same transaction, are undone, and there is no row to take back.
-        database.session().exec("alter table item.stabled_ships add constraint no_late_ships check (updated_at < 5000)");
+        // The row holds Unix seconds (migration 232): the bound is clock second 5000 as the store writes it.
+        database.session().exec("alter table item.stabled_ships add constraint no_late_ships check (updated_at < " +
+                                std::to_string(aoc::world::GameClock::to_unix(5000)) + ")");
         auto refused = ship_of(2);
         refused.updated_at = 9000;
         check(failure_of([&] { with_ship(refused, -300, [&] { session().remove_item(id_of(0x101)); }); }) == "23514",

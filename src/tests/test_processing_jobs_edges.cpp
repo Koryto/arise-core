@@ -4,7 +4,6 @@
 // values, and where one disagrees with a capture the capture is right.
 
 // Edge behaviors of a player's processing jobs: state machine transitions, queue bounds, clock edges, wire encoding, quality ceiling, and refusal paths.
-#include "world/game_clock.h"
 #include "world/processing_jobs.h"
 #include "protocol/emit/bunch_writer.h"
 #include "protocol/wire/ue5_primitives.h"
@@ -218,19 +217,18 @@ int main() {
     assert((job.seconds_left(150.0) == 0.0));
 
     // ---- 3. processing_job_times_from_unix boundary at kUnixFloor (1e9) ----------------------------------
-    // Above kUnixFloor: shifted by kEpoch
-    constexpr double kEpoch = static_cast<double>(aoc::world::GameClock::kEpoch);
+    // Above kUnixFloor: shifted by the process's epoch
+    const double epoch = static_cast<double>(aoc::world::GameClock::epoch());
     ProcessingJob unix_job1;
-    unix_job1.start_time = kEpoch + 5000.0;
+    unix_job1.start_time = epoch + 5000.0;
     processing_job_times_from_unix(unix_job1);
     assert((unix_job1.start_time == 5000.0));
 
-    // Just above kUnixFloor: 1e9 + 1 moves to negative synchronized offset
+    // Just above kUnixFloor: 2001, long before the clock started, is held at 1 (never 0 or negative)
     ProcessingJob unix_job2;
     unix_job2.start_time = 1'000'000'001.0;
     processing_job_times_from_unix(unix_job2);
-    assert((unix_job2.start_time == 1'000'000'001.0 - kEpoch));
-    assert((unix_job2.start_time < 0.0));
+    assert((unix_job2.start_time == 1.0));
 
     // Exactly at kUnixFloor: not strictly greater than kUnixFloor, remains unchanged
     ProcessingJob unix_job3;

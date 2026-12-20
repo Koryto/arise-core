@@ -7,10 +7,10 @@
 // when its end has passed, however long the player was away (retail claimed
 // one 14.3 days after its end).
 //
-// StartTime is the synchronized clock's seconds (world/game_clock.h, as
-// ClientSetTime 260 tells the client), kept to the last bit a double holds;
-// a row still holding a Unix time (written before migration 46) is moved
-// onto that clock as it is read (processing_job_times_from_unix);
+// StartTime is kept in Unix seconds (migration 232) to the last bit a double
+// holds, and held on the synchronized clock (world/game_clock.h, as
+// ClientSetTime 260 tells the client): moved onto it as it is read
+// (processing_job_times_from_unix) and back as it is written;
 // the 943's selections, what was taken, and the rolls are JSON
 // (world/processing_jobs.h writes and reads them).
 #include "storage/postgres/connection.h"
@@ -78,7 +78,7 @@ public:
             "select craft.station_job_save($1::text, $2::text, $3::text, $4::text, $5::numeric, $6::integer, $7::double precision,"
             " $8::real, $9::smallint, $10::jsonb, $11::jsonb, $12::jsonb, $13::integer)",
             {character_id, job.craft_id, job.transaction, job.station, std::to_string(job.recipe),
-             std::to_string(job.quantity), exact(job.start_time), exact(static_cast<double>(job.duration)),
+             std::to_string(job.quantity), exact(aoc::world::GameClock::to_unix(job.start_time)), exact(static_cast<double>(job.duration)),
              std::to_string(static_cast<int>(job.status)), aoc::world::processing_selections_json(job).dump(),
              aoc::world::processing_item_rolls_json(job).dump(), aoc::world::processing_xp_rolls_json(job).dump(),
              std::to_string(job.player_level)});

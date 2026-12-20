@@ -156,13 +156,12 @@ inline void require_station_job_row(const ProcessingJob& job, bool removed) {
     if (processing_job_row_replayed(job, removed)) throw std::logic_error("the processing job's row is not there");
 }
 
-/// A stored job's StartTime on the synchronized clock: a row written before
-/// migration 46 holds Unix seconds, which the client's float cast of
+/// A stored job's StartTime on the synchronized clock: rows hold Unix
+/// seconds (migration 232), which the client's float cast of
 /// StartTime + Duration cannot hold to the second (1.79e9 steps by 128 s),
 /// and GameClock::from_unix moves it as the row is read
-/// (storage/postgres/processing_job_store.h). A StartTime already on that
-/// clock stays; the rolls' CreatedTime is FDateTime ticks off the wall clock
-/// and does not move.
+/// (storage/postgres/processing_job_store.h). The rolls' CreatedTime is
+/// FDateTime ticks off the wall clock and does not move.
 inline void processing_job_times_from_unix(ProcessingJob& job) {
     job.start_time = GameClock::from_unix(job.start_time);
 }

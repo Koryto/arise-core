@@ -9,10 +9,9 @@
 //
 // The objectives and the rolled reward are jsonb in the state module's own
 // shape (story_objectives_json, story_reward_json); the GUIDs are FGuids as
-// 32 hex digits; the times the synchronized clock's seconds
-// (world/game_clock.h). A time still stored as Unix seconds (written before
-// migration 46) is moved onto that clock as it is read
-// (story_quest_times_from_unix).
+// 32 hex digits; the times Unix seconds (migration 232), moved onto the
+// synchronized clock (world/game_clock.h) as they are read
+// (story_quest_times_from_unix) and back as they are written.
 #include "storage/postgres/connection.h"
 #include "world/game_clock.h"
 #include "world/story_quest_state.h"
@@ -89,8 +88,10 @@ public:
     }
     /// The same, in the caller's open transaction: a quest paid as it completes is stored as the companion of the reward's inventory
     /// save (PostgresInventoryRepository::with_companion, story_quests.inl), so the reward is given and the quest recorded, or neither.
-    static void save(Session& session, const std::string& character_id, const aoc::world::StoryQuestInstance& q) {
-        if (character_id.empty() || !q.quest) throw std::invalid_argument("A story quest needs its character");
+    static void save(Session& session, const std::string& character_id, const aoc::world::StoryQuestInstance& in_memory) {
+        if (character_id.empty() || !in_memory.quest) throw std::invalid_argument("A story quest needs its character");
+        auto q = in_memory;
+        aoc::world::story_quest_times_to_unix(q);
         const bool ended = q.status != aoc::world::StoryQuestStatus::Active;
         // Migration 174: quest.story_quest_save.
         session.exec(

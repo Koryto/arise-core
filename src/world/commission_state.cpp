@@ -308,13 +308,13 @@ void CommissionBook::settle(CommissionInstance& commission, double now) {
 
 double commission_refresh_time(double now, uint32_t refresh_minutes) {
     const double period = std::max<uint32_t>(1, refresh_minutes) * 60.0;
-    const double epoch = static_cast<double>(GameClock::kEpoch);
+    const double epoch = static_cast<double>(GameClock::epoch());
     return std::floor((now + epoch) / period) * period - epoch;
 }
 
 uint64_t commission_ticks(double seconds) {
     constexpr uint64_t kUnixEpochTicks = 621355968000000000ULL;
-    const double unix_seconds = seconds + static_cast<double>(GameClock::kEpoch);
+    const double unix_seconds = seconds + static_cast<double>(GameClock::epoch());
     return kUnixEpochTicks + static_cast<uint64_t>(std::llround(std::max(0.0, unix_seconds) * 1000.0)) * 10000ULL;
 }
 

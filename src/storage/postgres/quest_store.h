@@ -7,10 +7,10 @@
 // the world, written at every change, so an accepted commission and its
 // count survive a relog and a restart.
 //
-// The GUIDs are FGuids as 32 hex digits; accepted_at and completed_at are
-// the synchronized clock's seconds (world/game_clock.h), to the last bit a
-// double holds. A row still holding a Unix time (written before migration
-// 46) is moved onto that clock as it is read (commission_times_from_unix).
+// The GUIDs are FGuids as 32 hex digits; accepted_at, completed_at and
+// next_started_at are Unix seconds (migration 232), to the last bit a double
+// holds, moved onto the synchronized clock (world/game_clock.h) as they are
+// read (commission_times_from_unix) and back as they are written.
 // A commission with a second objective (CommissionInstance::next) keeps it in the five next_ columns, all
 // null for one with a single objective; a row with only some of them set is refused as it is read.
 // steps (migration 107) is a multi-step go-to's reached points, one bit each (CommissionInstance::steps_done).
@@ -69,7 +69,7 @@ public:
                 next.instance = guid(13);
                 next.count = static_cast<uint32_t>(rows.unsigned_integer(row, 14));
                 next.target = static_cast<uint32_t>(rows.unsigned_integer(row, 15));
-                next.started_at = rows.real(row, 16);
+                next.started_at = aoc::world::GameClock::from_unix(rows.real(row, 16));
                 c.next = next;
             } else if (set != 0) {
                 throw DatabaseError("A stored commission has some of its second objective's columns, not all");
@@ -110,13 +110,13 @@ public:
             {character_id, instance, std::to_string(c.quest), std::to_string(c.objective),
              aoc::world::commission_guid_hex(c.objective_instance), aoc::world::commission_guid_hex(c.preview),
              c.board, std::to_string(c.node), std::to_string(c.count), std::to_string(c.target),
-             std::to_string(static_cast<int>(c.status)), exact(c.accepted_at),
-             completed ? Parameter(exact(c.completed_at)) : Parameter{},
+             std::to_string(static_cast<int>(c.status)), exact(aoc::world::GameClock::to_unix(c.accepted_at)),
+             completed ? Parameter(exact(aoc::world::GameClock::to_unix(c.completed_at))) : Parameter{},
              next_or_null([&] { return std::to_string(c.next->objective); }),
              next_or_null([&] { return aoc::world::commission_guid_hex(c.next->instance); }),
              next_or_null([&] { return std::to_string(c.next->count); }),
              next_or_null([&] { return std::to_string(c.next->target); }),
-             next_or_null([&] { return exact(c.next->started_at); }),
+             next_or_null([&] { return exact(aoc::world::GameClock::to_unix(c.next->started_at)); }),
              std::to_string(c.steps_done)});
     }
 

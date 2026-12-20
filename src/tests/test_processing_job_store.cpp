@@ -12,6 +12,7 @@
 #include "tests/pg_test_schema.h"
 #include "features/crafting/storage/processing_job_store.h"
 #include "storage/postgres/schema.h"
+#include "world/game_clock.h"
 
 #include <cassert>
 #include <cstdlib>
@@ -121,7 +122,11 @@ int main() {
         assert(got.state.item_rolls[0].quantity == 10 && got.state.item_rolls[0].quality == 6 &&
                got.state.item_rolls[0].instance.id == "00000000000000000000000000001234");
         assert(got.state.player_level_at_queue == 15);
-        std::cout << "  [ok] round trip: state, rolls, both times, queue order\n";
+        // Stored in Unix seconds (migration 232), held on the synchronized clock.
+        const auto epoch = static_cast<double>(aoc::world::GameClock::epoch());
+        assert(database.session().exec("select effective_start from processing_jobs where craft_id = $1", {second}).real(0, 0) ==
+               epoch + 1300);
+        std::cout << "  [ok] round trip: state, rolls, both times (kept in Unix seconds), queue order\n";
     }
     {   // The base output comes back with its row; a row saved without one has none.
         auto based = job("anna", first, 1, 1000);
@@ -151,51 +156,28 @@ int main() {
         database.session().exec("delete from processing_jobs where craft_id in ($1, $2)", {other_format, garbage});
         std::cout << "  [ok] a row of another format or an undecodable state is skipped, not thrown\n";
     }
-    // A format-1 row holds Unix seconds: load converts its blob's start_time once and writes it back in the current format.
-    // (effective_start is converted by migrations 19 and 232's SQL, so it is read as stored.)
-    {
-        const std::string unix_row = "0000000000000000000000000000aa05";
-        auto old = job("anna", unix_row, 5, 2272338);
-        old.state.start_time = 1'790'772'338;
+    // Older formats: a format-1 blob holds Unix seconds as format 3 does; a format-2 blob holds its start_time on the clock of
+    // GameClock::kFixedEpoch. Load reads both onto this process's clock and writes the row back as format 3, once.
+    for (const int format : {ProcessingJobStore::kUnixStateFormat, ProcessingJobStore::kFixedEpochStateFormat}) {
+        const std::string old_row = "0000000000000000000000000000aa05";
+        const auto old = job("anna", old_row, 5, 5000);
         store.save(old);
-        database.session().exec("update processing_jobs set format = 1 where craft_id = $1", {unix_row});
+        auto stored = old.state;
+        stored.start_time = static_cast<double>(aoc::world::GameClock::epoch()) + 5000;
+        if (format == ProcessingJobStore::kFixedEpochStateFormat)
+            stored.start_time -= static_cast<double>(aoc::world::GameClock::kFixedEpoch);
+        database.session().exec("update processing_jobs set state = $2::bytea, format = $3::smallint where craft_id = $1",
+                                {old_row, ProcessingJobStore::encode_state(stored, std::nullopt), std::to_string(format)});
         auto jobs = store.load("anna");
-        assert(jobs.size() == 3 && jobs[2].state.craft_id == unix_row);
-        assert(jobs[2].state.start_time == 1'790'772'338.0 - 1'788'500'000.0 && jobs[2].effective_start == 2272338);
-        {
-            auto session = database.session();
-            assert(session.exec("select format from processing_jobs where craft_id = $1", {unix_row}).integer(0, 0) ==
-                   ProcessingJobStore::kStateFormat);
-        }
+        assert(jobs.size() == 3 && jobs[2].state.craft_id == old_row);
+        assert(jobs[2].state.start_time == 5000 && jobs[2].effective_start == 5000);
+        assert(database.session().exec("select format from processing_jobs where craft_id = $1", {old_row}).integer(0, 0) ==
+               ProcessingJobStore::kStateFormat);
         jobs = store.load("anna");
-        assert(jobs[2].state.start_time == 2'272'338);  // converted once, not again
-        database.session().exec("delete from processing_jobs where craft_id = $1", {unix_row});
-        std::cout << "  [ok] a format-1 row's start_time moves to the synchronized clock and is saved in the current format\n";
+        assert(jobs[2].state.start_time == 5000);  // converted once, not again
+        database.session().exec("delete from processing_jobs where craft_id = $1", {old_row});
     }
-    // A format-2 row holds its start_time on the clock of GameClock::kPreviousEpoch: load moves it back by the change of
-    // epoch (7500000 s) once and writes it back as format 3; a time the move would take to 0 or below is held at 1.
-    {
-        const std::string previous_row = "0000000000000000000000000000aa06", ancient_row = "0000000000000000000000000000aa07";
-        auto previous = job("anna", previous_row, 6, 2272338);
-        previous.state.start_time = 9'772'338;
-        store.save(previous);
-        auto ancient = job("anna", ancient_row, 7, 1);
-        ancient.state.start_time = 5'000;
-        store.save(ancient);
-        database.session().exec("update processing_jobs set format = 2 where craft_id in ($1, $2)", {previous_row, ancient_row});
-        auto jobs = store.load("anna");
-        assert(jobs.size() == 4 && jobs[2].state.craft_id == previous_row && jobs[3].state.craft_id == ancient_row);
-        assert(jobs[2].state.start_time == 2'272'338 && jobs[3].state.start_time == 1);
-        {
-            auto session = database.session();
-            assert(session.exec("select count(*) from processing_jobs where craft_id in ($1, $2) and format = 3",
-                                {previous_row, ancient_row}).integer(0, 0) == 2);
-        }
-        jobs = store.load("anna");
-        assert(jobs[2].state.start_time == 2'272'338 && jobs[3].state.start_time == 1);  // converted once, not again
-        database.session().exec("delete from processing_jobs where craft_id in ($1, $2)", {previous_row, ancient_row});
-        std::cout << "  [ok] a format-2 row's start_time moves onto the new epoch's clock and is saved as format 3\n";
-    }
+    std::cout << "  [ok] format-1 and format-2 rows read onto the clock and are saved back as format 3\n";
     store.remove(first);
     assert(store.load("anna").size() == 1 && store.load("bert").size() == 1);
     database.session().exec("delete from characters where id = $1", {"anna"});

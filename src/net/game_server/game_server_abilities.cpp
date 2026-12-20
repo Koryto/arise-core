@@ -1551,15 +1551,14 @@ void GameServer::send_client_time(ClientState& cs, const sockaddr_in& addr, cons
         // The world clock (or this connection's own).
         game = connection_clock(cs)->game_at(now);
     }
-    // Stated twice once any clock was changed this run (world_time_touched_)
-    // or the server speaks for this one: the game instance outlives the
-    // session, and the guard is one send deep. A client still holding a
-    // later game time -- its previous session's clock run on at 6x-9x, a
-    // `!time ... me` before the relog, or the world clock -- would hold a
-    // single lower send off, and its sky stand still until the new clock
-    // caught up. Nobody touched any clock: one send, as always before.
-    const bool twice = time.source != aoc::world::TimeSource::Client || world_time_touched_;
-    if (!send_game_time(cs, addr, client_key, game, now, twice)) return;
+    // Always stated twice: the game instance outlives the session, and the
+    // guard is one send deep. A client still holding a later time would hold
+    // a single lower send off and stand its clocks still until the new one
+    // caught up: its previous session's game clock run on at 6x-9x, a
+    // `!time ... me` before the relog, the world clock -- and the
+    // synchronized clock itself, whose epoch is chosen as this server starts
+    // (world/game_clock.h), so it reads lower after every restart.
+    if (!send_game_time(cs, addr, client_key, game, now, true)) return;
     cs.client_time_sent = true;
     time.world_epoch = world_time_epoch_;
     time.next_resend = now + world_time_settings().resend_seconds;

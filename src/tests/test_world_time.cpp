@@ -390,12 +390,12 @@ int main() {
 
     // ---- One clock for every zone, instance and process; a restart carries on ------------------------------------
     {
-        // The world clock is a pure function of the synchronized clock (wall-clock Unix time less a fixed epoch,
-        // world/game_clock.h) and the rates: nothing a zone, an instance, a process or a run adds to it.
+        // The world clock is a pure function of the synchronized clock (wall-clock Unix time less the process's epoch,
+        // world/game_clock.h) and the rates: nothing a zone or an instance adds to it.
         const TimeRates rates = WorldTimeSettings{}.rates();
         const double sync = aoc::world::GameClock::seconds();
         assert(near(sync, std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count() -
-                              static_cast<double>(aoc::world::GameClock::kEpoch), 1.0));
+                              static_cast<double>(aoc::world::GameClock::epoch()), 1.0));
         // Two clients in different zones are told the world clock at their own login instants: each reads the same
         // curve, so the one who logs in later is told what the one before has been counting to.
         const WorldTime world(tod::base_at(sync, rates), sync, rates);

@@ -73,12 +73,12 @@ std::vector<ProcessingJobRecord> ProcessingJobStore::load(const std::string& cha
         job.character_id = character_id;
         try {
             const auto format = rows.integer(row, 4);
-            if (format != kStateFormat && format != kPreviousEpochStateFormat && format != kUnixStateFormat)
+            if (format != kStateFormat && format != kFixedEpochStateFormat && format != kUnixStateFormat)
                 throw DatabaseError("state format " + std::to_string(format) + ", this server reads " +
                                     std::to_string(kUnixStateFormat) + " to " + std::to_string(kStateFormat));
             job.station_key = rows.text(row, 0);
             job.seq = rows.integer(row, 1);
-            job.effective_start = rows.real(row, 2);
+            job.effective_start = aoc::world::GameClock::from_unix(rows.real(row, 2));
             std::tie(job.state, job.base) = decode_state(rows.text(row, 3));
             try {
                 job.taken = decode_taken(rows.text(row, 6));
@@ -87,13 +87,11 @@ std::vector<ProcessingJobRecord> ProcessingJobStore::load(const std::string& cha
                 spdlog::error("[ProcessingJobStore] job {} of {}: its taken materials are unreadable, kept without them: {}",
                               rows.text(row, 5), character_id, ex.what());
             }
-            if (format != kStateFormat) {
-                // effective_start was converted by migrations 19 and 232; the blob's start_time is converted here, once.
-                job.state.start_time = format == kUnixStateFormat
-                                           ? aoc::world::GameClock::from_unix(job.state.start_time)
-                                           : aoc::world::GameClock::from_previous_epoch(job.state.start_time);
-                save(job);
-            }
+            auto start_unix = job.state.start_time;
+            if (format == kFixedEpochStateFormat && start_unix > 0)
+                start_unix += static_cast<double>(aoc::world::GameClock::kFixedEpoch);
+            job.state.start_time = aoc::world::GameClock::from_unix(start_unix);
+            if (format != kStateFormat) save(job);  // written back as format 3, once
         } catch (const std::exception& ex) {
             // Not deleted: the row stays in the table for an operator (and a later server that reads it).
             spdlog::error("[ProcessingJobStore] job {} of {} skipped, its row kept: {}", rows.text(row, 5), character_id,
@@ -113,10 +111,14 @@ void ProcessingJobStore::save(const ProcessingJobRecord& job) {
 void ProcessingJobStore::write(Session& session, const ProcessingJobRecord& job) {
     if (job.state.craft_id.empty()) throw std::invalid_argument("A processing job needs a craft id");
     // Migration 167: craft.processing_job_save, the row made or replaced (a craft id held by another character is left as it is).
+    // Both times are kept in Unix seconds (format 3, migration 232).
+    auto state = job.state;
+    state.start_time = aoc::world::GameClock::to_unix(state.start_time);
     session.exec(
         "select craft.processing_job_save($1::text, $2::text, $3::text, $4::bigint, $5::double precision, $6::bytea, $7::smallint, $8::text)",
         {job.state.craft_id, job.character_id, job.station_key, std::to_string(job.seq),
-         exact(job.effective_start), encode_state(job.state, job.base), std::to_string(kStateFormat), encode_taken(job.taken)});
+         exact(aoc::world::GameClock::to_unix(job.effective_start)), encode_state(state, job.base), std::to_string(kStateFormat),
+         encode_taken(job.taken)});
 }
 
 void ProcessingJobStore::remove(const std::string& craft_id) {

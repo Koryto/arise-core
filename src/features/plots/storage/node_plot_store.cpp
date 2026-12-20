@@ -1,5 +1,7 @@
 #include "features/plots/storage/node_plot_store.h"
 
+#include "world/game_clock.h"
+
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -14,6 +16,14 @@ std::string array_literal(const std::vector<std::string>& values) {
     for (size_t i = 0; i < values.size(); ++i) out += (i ? "," : "") + values[i];
     return out + "}";
 }
+
+// The phase ends are kept in Unix seconds (migration 232) and held on the synchronized clock (world/game_clock.h).
+int64_t phase_end_from_unix(int64_t stored) {
+    return static_cast<int64_t>(aoc::world::GameClock::from_unix(static_cast<double>(stored)));
+}
+int64_t phase_end_to_unix(int64_t clock) {
+    return static_cast<int64_t>(aoc::world::GameClock::to_unix(static_cast<double>(clock)));
+}
 }  // namespace
 
 std::map<std::pair<int64_t, int64_t>, aoc::world::NodePlotState> NodePlotStore::load_all() {
@@ -27,10 +37,10 @@ std::map<std::pair<int64_t, int64_t>, aoc::world::NodePlotState> NodePlotStore::
         aoc::world::NodePlotState state;
         state.building = static_cast<int64_t>(rows.identifier(row, 2));
         state.state = static_cast<uint8_t>(rows.integer(row, 3));
-        state.building_phase_end = rows.integer(row, 4);
+        state.building_phase_end = phase_end_from_unix(rows.integer(row, 4));
         state.expansion_state = static_cast<uint8_t>(rows.integer(row, 5));
         state.expansion = static_cast<int64_t>(rows.identifier(row, 6));
-        state.expansion_phase_end = rows.integer(row, 7);
+        state.expansion_phase_end = phase_end_from_unix(rows.integer(row, 7));
         out[{node, plot}] = std::move(state);
     }
     const auto ranks = session.exec("select * from node.plot_expansions_all()");
@@ -90,8 +100,8 @@ int64_t NodePlotStore::write(Session& session, int64_t node, int64_t plot, const
             "select node.plot_save($1::numeric, $2::numeric, $3::numeric, $4::smallint, $5::bigint, $6::smallint, $7::numeric, $8::bigint,"
             " $9::numeric[], $10::boolean[], $11::numeric[], $12::integer[])",
             {node_text, plot_text, std::to_string(static_cast<uint64_t>(state->building)), std::to_string(static_cast<unsigned>(state->state)),
-             std::to_string(state->building_phase_end), std::to_string(static_cast<unsigned>(state->expansion_state)),
-             std::to_string(static_cast<uint64_t>(state->expansion)), std::to_string(state->expansion_phase_end), array_literal(ranks),
+             std::to_string(phase_end_to_unix(state->building_phase_end)), std::to_string(static_cast<unsigned>(state->expansion_state)),
+             std::to_string(static_cast<uint64_t>(state->expansion)), std::to_string(phase_end_to_unix(state->expansion_phase_end)), array_literal(ranks),
              array_literal(kinds), array_literal(resources), array_literal(quantities)});
     }
     if (!inventory) return 0;
