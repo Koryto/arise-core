@@ -19,7 +19,6 @@
 #include "storage/postgres/money_tag.h"
 #include "storage/postgres/wallet_adjust.h"
 #include "world/character.h"
-#include "world/game_clock.h"
 #include "features/nodes/data/node_mayor.h"
 
 #include <algorithm>
@@ -270,8 +269,7 @@ public:
         auto session = database_.session();
         const auto rows = session.exec("select * from player.character_home_load($1)", {id});
         if (rows.rows() == 0) return {};
-        // The stamp is kept in Unix seconds (migration 232), held on the synchronized clock (world/game_clock.h).
-        return {rows.identifier(0, 0), aoc::world::GameClock::from_unix(rows.real(0, 1))};
+        return {rows.identifier(0, 0), rows.real(0, 1)};
     }
 
     /// The whole row: replaced like `AttunementStore::save`, and removed
@@ -283,7 +281,7 @@ public:
         if (id.empty()) throw std::invalid_argument("A home needs a character id");
         auto session = database_.session();
         char exact_used_at[32];
-        std::snprintf(exact_used_at, sizeof exact_used_at, "%.17g", aoc::world::GameClock::to_unix(row.respawn_used_at));
+        std::snprintf(exact_used_at, sizeof exact_used_at, "%.17g", row.respawn_used_at);
         session.exec("select player.character_home_save($1, $2::numeric, $3::double precision)",
                      {id, std::to_string(row.attune_record), exact_used_at});
     }

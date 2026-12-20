@@ -5,7 +5,6 @@
 
 #include "storage/postgres/character_state_store.h"
 #include "storage/postgres/inventory_repository.h"
-#include "world/game_clock.h"
 
 #include <cmath>
 #include <cstdio>
@@ -129,10 +128,7 @@ StabledVehicle read_vehicle(const Result& rows, int row) {
     bool placed = true, parked = true;
     for (int column = 7; column <= 11; ++column) placed = placed && !rows.null(row, column);
     for (int column = 12; column <= 16; ++column) parked = parked && !rows.null(row, column);
-    // deploy_due_at is a real timestamp (Unix seconds, migration 232); DeployedAt carries it on the synchronized clock.
-    if (placed)
-        vehicle.placed = DeployedAt{rows.real(row, 7), rows.real(row, 8), rows.real(row, 9), rows.real(row, 10),
-                                    aoc::world::GameClock::from_unix(rows.real(row, 11))};
+    if (placed) vehicle.placed = DeployedAt{rows.real(row, 7), rows.real(row, 8), rows.real(row, 9), rows.real(row, 10), rows.real(row, 11)};
     if (parked)
         vehicle.parked = ParkedAt{rows.real(row, 12), rows.real(row, 13), rows.real(row, 14), rows.real(row, 15), static_cast<uint8_t>(rows.unsigned_integer(row, 16))};
     return vehicle;
@@ -342,7 +338,7 @@ void StabledVehicleStore::place(Session& session, const std::string& character_i
     if (deploy_item_id.empty()) throw std::invalid_argument("A placement lets go of the deploy item it names");
     // A compare-and-set on the whole of the row's claim: the character's own, WaitingDeploy, holding THIS item and not placed yet. The function says whether it set.
     const bool changed = session.exec("select player.stabled_vehicle_place($1, $2, $3, $4::double precision, $5::double precision, $6::double precision, $7::double precision, $8::double precision)",
-                                      {character_id, vehicle_guid, deploy_item_id, exact(at.x_cm), exact(at.y_cm), exact(at.z_cm), exact(at.yaw_deg), exact(aoc::world::GameClock::to_unix(at.due_at))}).boolean(0, 0);
+                                      {character_id, vehicle_guid, deploy_item_id, exact(at.x_cm), exact(at.y_cm), exact(at.z_cm), exact(at.yaw_deg), exact(at.due_at)}).boolean(0, 0);
     if (!changed)
         throw VehicleWriteRefused("The vehicle " + vehicle_guid + " is not one of " + character_id + "'s, waiting to be placed with the deploy item " + deploy_item_id + ": it is not placed");
 }
@@ -350,7 +346,7 @@ void StabledVehicleStore::place(Session& session, const std::string& character_i
 void StabledVehicleStore::place_summoned_empty(Session& session, const std::string& character_id, const std::string& vehicle_guid, const DeployedAt& at) {
     if (character_id.empty()) throw std::invalid_argument("A stabled vehicle needs its character");
     if (!is_guid_text(vehicle_guid)) throw std::invalid_argument("A stabled vehicle needs its guid, 32 hex digits");
-    const std::string x = exact(at.x_cm), y = exact(at.y_cm), z = exact(at.z_cm), yaw = exact(at.yaw_deg), due = exact(aoc::world::GameClock::to_unix(at.due_at));
+    const std::string x = exact(at.x_cm), y = exact(at.y_cm), z = exact(at.z_cm), yaw = exact(at.yaw_deg), due = exact(at.due_at);
     // The function locks all caravan rows of this character (for update) so neither a concurrent crate pack nor a concurrent second beacon placement can race past its checks, and raises AR005 with the reason for
     // each refusal: another caravan in the world, not the character's Stabled caravan, cargo in it, or a row that changed under the lock.
     try {

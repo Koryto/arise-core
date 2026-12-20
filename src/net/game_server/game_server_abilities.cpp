@@ -1540,13 +1540,14 @@ void GameServer::send_client_time(ClientState& cs, const sockaddr_in& addr, cons
     if (cs.client_time_sent) return;
     const auto now = synchronized_seconds();
     auto& time = cs.world_time;
-    double game = now;
+    // Off the world clock the game clock starts where the client's synchronized one does (world/game_clock.h).
+    double game = aoc::world::GameClock::to_client(now);
     if (time.source == aoc::world::TimeSource::Client) {
         // config/world-time.json off: what this server always did. Both
         // clocks get the same value, and the game clock runs on from
         // there at the client's own rates (6x by day, 9x by night); the
         // model only remembers that, so `!time` can say the hour.
-        time.model.emplace(now, now, aoc::world::TimeRates{});
+        time.model.emplace(game, now, aoc::world::TimeRates{});
     } else {
         // The world clock (or this connection's own).
         game = connection_clock(cs)->game_at(now);

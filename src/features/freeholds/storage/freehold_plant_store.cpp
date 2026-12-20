@@ -1,7 +1,5 @@
 #include "features/freeholds/storage/freehold_plant_store.h"
 
-#include "world/game_clock.h"
-
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -86,7 +84,7 @@ std::vector<aoc::storage::FreeholdPlant> FreeholdPlantStore::load_all() {
         found.z = rows.real(row, 5);
         found.yaw = rows.real(row, 6);
         found.rarity = static_cast<uint8_t>(rows.integer(row, 7));
-        found.planted_at = aoc::world::GameClock::from_unix(rows.real(row, 8));  // a real timestamp since migration 232
+        found.planted_at = rows.real(row, 8);
         planted.push_back(std::move(found));
     }
     return planted;
@@ -174,7 +172,7 @@ void FreeholdPlantStore::insert_checked(Session& session, const aoc::storage::Fr
     session.exec("select node.freehold_plant_insert($1::uuid, $2::numeric, $3::numeric, $4::float8, $5::float8, $6::float8, $7::float8, $8::smallint,"
                  " $9::float8)",
                  {row.id, estate, std::to_string(row.record), number(row.x), number(row.y), number(row.z), number(row.yaw),
-                  std::to_string(static_cast<unsigned>(row.rarity)), number(aoc::world::GameClock::to_unix(row.planted_at))});
+                  std::to_string(static_cast<unsigned>(row.rarity)), number(row.planted_at)});
 }
 
 }  // namespace aoc::storage::pg

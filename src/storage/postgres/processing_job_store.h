@@ -7,10 +7,8 @@
 // when its end has passed, however long the player was away (retail claimed
 // one 14.3 days after its end).
 //
-// StartTime is kept in Unix seconds (migration 232) to the last bit a double
-// holds, and held on the synchronized clock (world/game_clock.h, as
-// ClientSetTime 260 tells the client): moved onto it as it is read
-// (processing_job_times_from_unix) and back as it is written;
+// StartTime is Unix seconds (world/game_clock.h; migration 232), kept to the
+// last bit a double holds;
 // the 943's selections, what was taken, and the rolls are JSON
 // (world/processing_jobs.h writes and reads them).
 #include "storage/postgres/connection.h"
@@ -50,7 +48,6 @@ public:
             job.recipe = rows.identifier(row, 3);
             job.quantity = static_cast<uint32_t>(rows.unsigned_integer(row, 4));
             job.start_time = rows.real(row, 5);
-            aoc::world::processing_job_times_from_unix(job);
             job.duration = static_cast<float>(rows.real(row, 6));
             const auto status = rows.unsigned_integer(row, 7);
             if (status < 1 || status > 3) throw DatabaseError("A stored processing job is Pending, InProgress or Complete");
@@ -78,7 +75,7 @@ public:
             "select craft.station_job_save($1::text, $2::text, $3::text, $4::text, $5::numeric, $6::integer, $7::double precision,"
             " $8::real, $9::smallint, $10::jsonb, $11::jsonb, $12::jsonb, $13::integer)",
             {character_id, job.craft_id, job.transaction, job.station, std::to_string(job.recipe),
-             std::to_string(job.quantity), exact(aoc::world::GameClock::to_unix(job.start_time)), exact(static_cast<double>(job.duration)),
+             std::to_string(job.quantity), exact(job.start_time), exact(static_cast<double>(job.duration)),
              std::to_string(static_cast<int>(job.status)), aoc::world::processing_selections_json(job).dump(),
              aoc::world::processing_item_rolls_json(job).dump(), aoc::world::processing_xp_rolls_json(job).dump(),
              std::to_string(job.player_level)});

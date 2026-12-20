@@ -1,6 +1,7 @@
 #include "features/nodes/wire/node_summary_codec.h"
 
 #include "protocol/emit/chat_message_codec.h"
+#include "world/game_clock.h"
 
 #include <cmath>
 #include <limits>
@@ -165,7 +166,7 @@ void NodeSummaryCodec::write_relic_instances(BunchWriter& w, const std::vector<N
         w.write_uint32(item.relic_guid_b);
         w.write_uint32(item.relic_guid_c);
         w.write_uint32(item.relic_guid_d);
-        w.write_double(item.relic_expiration_in_sync_time);
+        w.write_double(aoc::world::GameClock::to_client(item.relic_expiration_in_sync_time));
         w.write_uint64(static_cast<uint64_t>(item.relic_expiration_time_ticks));
         w.write_uint64(static_cast<uint64_t>(item.node_id));
         w.write_bit(item.is_relic_active ? 1 : 0);

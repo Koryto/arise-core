@@ -101,8 +101,8 @@ struct ProcessingJobRecord {
 class ProcessingJobStore {
 public:
     /// The encoding `state` is stored in (migration 18, `processing_jobs.format`): 1 = CraftItemStateCodec::write_state
-    /// with the rolls always written, its start_time in Unix seconds; 2 = the same, its start_time on the clock of
-    /// GameClock::kFixedEpoch; 3 = the same, its start_time in Unix seconds again (migration 232 moved every stored time
+    /// with the rolls always written, its start_time in Unix seconds; 2 = the same, its start_time Unix seconds less
+    /// kFixedEpoch; 3 = the same, its start_time in Unix seconds again (migration 232 moved every stored time
     /// to Unix, `effective_start` included). load reads all three and writes a format 1 or 2 row back as 3. Bump it with
     /// a codec change that old rows do not survive.
     /// A state of format 2 or later may be followed, from its next whole byte, by the job's base output (`encode_state`):
@@ -111,6 +111,8 @@ public:
     static constexpr int kStateFormat = 3;
     static constexpr int kFixedEpochStateFormat = 2;
     static constexpr int kUnixStateFormat = 1;
+    /// What format 2 subtracted from Unix time: the synchronized clock's fixed epoch before migration 232.
+    static constexpr int64_t kFixedEpoch = 1'781'000'000;
     /// The tag byte that opens the base output after the state: then the item (u64) and the quality (u32), little-endian.
     static constexpr uint8_t kBaseTag = 1;
 

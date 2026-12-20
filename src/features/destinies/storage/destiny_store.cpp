@@ -1,7 +1,5 @@
 #include "features/destinies/storage/destiny_store.h"
 
-#include "world/game_clock.h"
-
 #include <cstdio>
 #include <sstream>
 
@@ -46,15 +44,6 @@ std::vector<double> split_doubles(const std::string& text) {
     return out;
 }
 
-// The times are kept in Unix seconds (migration 232) and held on the synchronized clock (world/game_clock.h). A track's
-// start and milestones move with one offset, so their order and distances hold for an old track too.
-using aoc::world::GameClock;
-
-std::vector<double> milestones_to_unix(std::vector<double> times) {
-    for (auto& t : times) t = GameClock::to_unix(t);
-    return times;
-}
-
 std::vector<int32_t> split_ints(const std::string& text) {
     std::vector<int32_t> out;
     std::stringstream in(text);
@@ -76,11 +65,9 @@ aoc::destinies::StoredDestinies DestinyStore::load(const std::string& character_
         t.track_quest = std::stoull(tracks.text(row, 0));
         t.instance = tracks.text(row, 1);
         t.blacklisted = tracks.boolean(row, 2);
+        t.started_at = tracks.real(row, 3);
         t.reward = static_cast<int32_t>(tracks.integer(row, 4));
         t.milestone_at = split_doubles(tracks.text_or(row, 5, ""));
-        const double offset = GameClock::unix_offset(tracks.real(row, 3));  // the start is the track's earliest time
-        t.started_at = GameClock::from_unix(tracks.real(row, 3), offset);
-        for (auto& at : t.milestone_at) at = GameClock::from_unix(at, offset);
         t.milestones_paid = static_cast<int32_t>(tracks.integer(row, 6));
         out.tracks.push_back(std::move(t));
     }
@@ -94,7 +81,7 @@ aoc::destinies::StoredDestinies DestinyStore::load(const std::string& character_
         t.instance = tasks.text(row, 1);
         t.counts = split_ints(tasks.text_or(row, 2, ""));
         t.done_mask = static_cast<uint32_t>(tasks.integer(row, 3));
-        t.completed_at = GameClock::from_unix(tasks.real(row, 4));
+        t.completed_at = tasks.real(row, 4);
         t.paid = tasks.boolean(row, 5);
         out.tasks.push_back(std::move(t));
     }
@@ -118,9 +105,9 @@ void DestinyStore::save_in(Session& session, const std::string& character_id, co
             {character_id, array_of(tracks, [](const DestinyTrackRow& t) { return std::to_string(t.track_quest); }),
              array_of(tracks, [](const DestinyTrackRow& t) { return t.instance; }),
              array_of(tracks, [](const DestinyTrackRow& t) { return std::string(t.blacklisted ? "true" : "false"); }),
-             array_of(tracks, [](const DestinyTrackRow& t) { return number(GameClock::to_unix(t.started_at)); }),
+             array_of(tracks, [](const DestinyTrackRow& t) { return number(t.started_at); }),
              array_of(tracks, [](const DestinyTrackRow& t) { return std::to_string(t.reward); }),
-             array_of(tracks, [](const DestinyTrackRow& t) { return join(milestones_to_unix(t.milestone_at)); }),
+             array_of(tracks, [](const DestinyTrackRow& t) { return join(t.milestone_at); }),
              array_of(tracks, [](const DestinyTrackRow& t) { return std::to_string(t.milestones_paid); })});
     if (!tasks.empty())
         session.exec(
@@ -129,7 +116,7 @@ void DestinyStore::save_in(Session& session, const std::string& character_id, co
              array_of(tasks, [](const DestinyTaskRow& t) { return t.instance; }),
              array_of(tasks, [](const DestinyTaskRow& t) { return join(t.counts); }),
              array_of(tasks, [](const DestinyTaskRow& t) { return std::to_string(t.done_mask); }),
-             array_of(tasks, [](const DestinyTaskRow& t) { return number(GameClock::to_unix(t.completed_at)); }),
+             array_of(tasks, [](const DestinyTaskRow& t) { return number(t.completed_at); }),
              array_of(tasks, [](const DestinyTaskRow& t) { return std::string(t.paid ? "true" : "false"); })});
 }
 

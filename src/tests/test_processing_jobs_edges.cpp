@@ -216,32 +216,6 @@ int main() {
     assert((job.seconds_left(130.001) == 0.0));
     assert((job.seconds_left(150.0) == 0.0));
 
-    // ---- 3. processing_job_times_from_unix boundary at kUnixFloor (1e9) ----------------------------------
-    // Above kUnixFloor: shifted by the process's epoch
-    const double epoch = static_cast<double>(aoc::world::GameClock::epoch());
-    ProcessingJob unix_job1;
-    unix_job1.start_time = epoch + 5000.0;
-    processing_job_times_from_unix(unix_job1);
-    assert((unix_job1.start_time == 5000.0));
-
-    // Just above kUnixFloor: 2001, long before the clock started, is held at 1 (never 0 or negative)
-    ProcessingJob unix_job2;
-    unix_job2.start_time = 1'000'000'001.0;
-    processing_job_times_from_unix(unix_job2);
-    assert((unix_job2.start_time == 1.0));
-
-    // Exactly at kUnixFloor: not strictly greater than kUnixFloor, remains unchanged
-    ProcessingJob unix_job3;
-    unix_job3.start_time = 1'000'000'000.0;
-    processing_job_times_from_unix(unix_job3);
-    assert((unix_job3.start_time == 1'000'000'000.0));
-
-    // Below kUnixFloor: already synchronized seconds, remains unchanged
-    ProcessingJob unix_job4;
-    unix_job4.start_time = 5000.0;
-    processing_job_times_from_unix(unix_job4);
-    assert((unix_job4.start_time == 5000.0));
-
     // ---- 4. processing_station_key formatting -----------------------------------------------------------
     // Non-zero spawn record formatted as %#llx
     assert((processing_station_key("avens_end", 0x5429e91722330026ULL) == "avens_end:0x5429e91722330026"));

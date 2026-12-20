@@ -1568,15 +1568,14 @@ create table if not exists quest.character_quest_variables (
         // 0x5429e4be54e80001 Node_Currency_Def, ...) is below 2^63, the
         // bigint's range; a zero is not copied ("No row is 0").
         //
-        // The clock: aoc::world::GameClock is Unix time less 1781000000
-        // (kFixedEpoch); develop's 19 moved its own tables, this moves 43, 44 and
+        // The clock: aoc::world::GameClock was Unix time less 1781000000
+        // (until migration 232); develop's 19 moved its own tables, this moves 43, 44 and
         // 45's -- the processing jobs' start_time, the commissions'
         // accepted_at/completed_at, the story quests' started_at/completed_at
         // and each objective's started_at inside the objectives jsonb (both
         // shapes story_objectives_json has written: {"objectives": [...],
         // "variables": {...}} and the older bare array). `> 1000000000`
-        // (GameClock::kUnixFloor) leaves 0, null and an already converted
-        // value alone, as GameClock::from_unix does for a loaded time.
+        // leaves 0, null and an already converted value alone.
         // commodity_turn_ins (42) counts UTC day numbers off system_clock and
         // does not move.
         {46, "playtest's wallet rows and stored times move onto develop's",
@@ -16533,12 +16532,12 @@ delete from economy.character_currencies
  where currency_def in (6064629127877558273, 6064628901272551424);
 )SQL"},
         // 232: stored times move from the synchronized clock to Unix seconds, for good. The clock (aoc::world::GameClock)
-        // was Unix time less a fixed 1781000000 (GameClock::kFixedEpoch); the client's float cast of an absolute time is
-        // exact only below 2^24, which that clock passed on 2026-12-20. The clock's epoch is now chosen as the server
-        // starts, and every store converts at its edge (GameClock::to_unix on save, from_unix on load), so no stored time
-        // has to move again. This adds the fixed epoch back to every column migrations 19 and 46 moved onto the clock and
-        // every one written on it since, and to the two times inside jsonb (objectives' started_at, a treasure pile's
-        // expires_at). Only values above 0 and below 1e9 (GameClock::kUnixFloor) move: 0 and -1 are a store's "never" and
+        // was Unix time less a fixed 1781000000; the client's float cast of an absolute time is exact only below 2^24,
+        // which that clock passed on 2026-12-20. The server now keeps Unix time and the codecs state it on a client clock
+        // whose epoch is chosen as the server starts (GameClock::to_client), so no stored time has to move again. This adds
+        // the fixed epoch back to every column migrations 19 and 46 moved onto the clock and every one written on it since,
+        // and to the times inside jsonb (objectives' started_at, a treasure pile's expires_at, a node relic's expiration).
+        // Only values above 0 and below 1e9 move: 0 and -1 are a store's "never" and
         // "not yet", and a value above is already Unix. The processing-job state blob's start_time is converted in code
         // (ProcessingJobStore::load, format 2 -> 3). Tables already on Unix time (elections, wars, guilds, buy orders,
         // the marketplace, mail, population respawns, maintenance) do not move.
@@ -16594,6 +16593,17 @@ update item.stabled_ships set created_at = created_at + 1781000000 where created
 update item.stabled_ships set updated_at = updated_at + 1781000000 where updated_at > 0 and updated_at < 1000000000;
 update item.stabled_ships set sunk_at = sunk_at + 1781000000 where sunk_at > 0 and sunk_at < 1000000000;
 update player.character_home set respawn_used_at = respawn_used_at + 1781000000 where respawn_used_at > 0 and respawn_used_at < 1000000000;
+-- Each node relic's relic_expiration_in_sync_time (node_relic_store.cpp).
+update node.relic_nodes n
+   set relics = (
+         select coalesce(jsonb_agg(case when jsonb_typeof(r->'relic_expiration_in_sync_time') = 'number'
+                                             and (r->>'relic_expiration_in_sync_time')::double precision > 0
+                                             and (r->>'relic_expiration_in_sync_time')::double precision < 1000000000
+                                        then jsonb_set(r, '{relic_expiration_in_sync_time}',
+                                                       to_jsonb((r->>'relic_expiration_in_sync_time')::double precision + 1781000000))
+                                        else r end order by ord), '[]'::jsonb)
+           from jsonb_array_elements(n.relics) with ordinality as t(r, ord))
+ where jsonb_array_length(n.relics) > 0;
 
 -- The timers written through to_timestamp() and read through extract(epoch from ...): from 1970 dates to real ones.
 update world.gatherable_spawn_rows set due_at = to_timestamp(extract(epoch from due_at) + 1781000000)

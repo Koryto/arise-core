@@ -2,18 +2,12 @@
 // The header's own file comment explains the thing.
 #include "storage/postgres/gatherable_spawn_store.h"
 
-#include "world/game_clock.h"
-
 #include <algorithm>
 #include <cstdio>
 #include <map>
 #include <utility>
 
 namespace aoc::storage::pg {
-
-// due_at, remove_at and replace_at hold real timestamps (Unix seconds, migration 232); the records carry them on the
-// synchronized clock (world/game_clock.h).
-using aoc::world::GameClock;
 
 GatherableSpawnSnapshot GatherableSpawnStore::load() {
         auto session = database_.session();
@@ -24,7 +18,7 @@ GatherableSpawnSnapshot GatherableSpawnStore::load() {
             snapshot.rows.reserve(static_cast<size_t>(result.rows()));
             for (int i = 0; i < result.rows(); ++i)
                 snapshot.rows.push_back({result.identifier(i, 0), static_cast<uint8_t>(result.integer(i, 1)),
-                                         static_cast<int32_t>(result.integer(i, 2)), GameClock::from_unix(result.real(i, 3)), result.real(i, 4)});
+                                         static_cast<int32_t>(result.integer(i, 2)), result.real(i, 3), result.real(i, 4)});
         }
         {
             const auto result = session.exec(
@@ -45,8 +39,8 @@ GatherableSpawnSnapshot GatherableSpawnStore::load() {
                 record.uuid_number = static_cast<int32_t>(result.integer(i, 7));
                 record.instance_key = static_cast<int32_t>(result.integer(i, 8));
                 record.harvested = result.boolean(i, 9);
-                if (!result.null(i, 10)) record.remove_at_epoch_s = GameClock::from_unix(result.real(i, 10));
-                if (!result.null(i, 11)) record.replace_at_epoch_s = GameClock::from_unix(result.real(i, 11));
+                if (!result.null(i, 10)) record.remove_at_epoch_s = result.real(i, 10);
+                if (!result.null(i, 11)) record.replace_at_epoch_s = result.real(i, 11);
                 snapshot.placements.push_back(std::move(record));
             }
         }
@@ -131,9 +125,8 @@ void GatherableSpawnStore::apply(const GatherableSpawnChanges& changes) {
                 "update gatherable_spawns set harvested = $2, remove_at = to_timestamp($3),"
                 " replace_at = to_timestamp($4) where placement_id = $1",
                 {std::to_string(h.placement_id), h.harvested ? "true" : "false",
-                 h.remove_at_epoch_s ? std::optional<std::string>(std::to_string(GameClock::to_unix(*h.remove_at_epoch_s)))
-                                     : std::nullopt,
-                 h.replace_at_epoch_s ? std::optional<std::string>(std::to_string(GameClock::to_unix(*h.replace_at_epoch_s)))
+                 h.remove_at_epoch_s ? std::optional<std::string>(std::to_string(*h.remove_at_epoch_s)) : std::nullopt,
+                 h.replace_at_epoch_s ? std::optional<std::string>(std::to_string(*h.replace_at_epoch_s))
                                       : std::nullopt});
 
         // At most one row per (spawner, rarity) -- 387 in the live world
@@ -161,7 +154,7 @@ void GatherableSpawnStore::apply(const GatherableSpawnChanges& changes) {
                 const auto& r = *row;
                 if (!rows_sql.empty()) rows_sql += ',';
                 rows_sql += "(" + push(std::to_string(r.spawner_id)) + "," + push(std::to_string(r.rarity)) + "," +
-                            push(std::to_string(r.quota)) + ",to_timestamp(" + push(std::to_string(GameClock::to_unix(r.due_at_epoch_s))) +
+                            push(std::to_string(r.quota)) + ",to_timestamp(" + push(std::to_string(r.due_at_epoch_s)) +
                             "),nullif(" + push(exact(r.fill)) + "::double precision,0))";
             }
             session.exec("insert into gatherable_spawn_rows (spawner_id, rarity, quota, due_at, fill) values " + rows_sql +

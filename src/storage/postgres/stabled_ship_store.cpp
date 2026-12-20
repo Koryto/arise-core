@@ -1,7 +1,5 @@
 #include "storage/postgres/stabled_ship_store.h"
 
-#include "world/game_clock.h"
-
 #include <nlohmann/json.hpp>
 
 #include <cstdint>
@@ -43,12 +41,9 @@ std::vector<aoc::world::boats::StabledVehicle> StabledShipStore::load(const std:
         } catch (const std::exception& ex) {
             throw DatabaseError("Ship " + ship.guid + " cannot be read: " + ex.what());
         }
-        // Kept in Unix seconds (migration 232), held on the synchronized clock (world/game_clock.h); one offset from
-        // the purchase, the earliest, so an old ship's times keep their order.
-        const double offset = aoc::world::GameClock::unix_offset(rows.real(row, 8));
-        ship.created_at = aoc::world::GameClock::from_unix(rows.real(row, 8), offset);
-        ship.updated_at = aoc::world::GameClock::from_unix(rows.real(row, 9), offset);
-        if (!rows.null(row, 10)) ship.sunk_at = aoc::world::GameClock::from_unix(rows.real(row, 10), offset);
+        ship.created_at = rows.real(row, 8);
+        ship.updated_at = rows.real(row, 9);
+        if (!rows.null(row, 10)) ship.sunk_at = rows.real(row, 10);
         ships.push_back(std::move(ship));
     }
     return ships;
@@ -78,9 +73,8 @@ void StabledShipStore::save(Session& session, const aoc::world::boats::StabledVe
          std::to_string(ship.home_node), std::to_string(static_cast<int>(ship.state)),
          ship.deed_instance_id.empty() ? Parameter() : Parameter(ship.deed_instance_id),
          aoc::world::boats::components_json(ship.components).dump(),
-         aoc::world::boats::fish_json(ship.fish).dump(), exact(aoc::world::GameClock::to_unix(ship.created_at)),
-         exact(aoc::world::GameClock::to_unix(ship.updated_at)),
-         ship.sunk_at ? Parameter(exact(aoc::world::GameClock::to_unix(*ship.sunk_at))) : Parameter()});
+         aoc::world::boats::fish_json(ship.fish).dump(), exact(ship.created_at), exact(ship.updated_at),
+         ship.sunk_at ? Parameter(exact(*ship.sunk_at)) : Parameter()});
 }
 
 }  // namespace aoc::storage::pg
