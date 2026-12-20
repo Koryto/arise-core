@@ -73,9 +73,9 @@ std::vector<ProcessingJobRecord> ProcessingJobStore::load(const std::string& cha
         job.character_id = character_id;
         try {
             const auto format = rows.integer(row, 4);
-            if (format != kStateFormat && format != kUnixStateFormat)
+            if (format != kStateFormat && format != kPreviousEpochStateFormat && format != kUnixStateFormat)
                 throw DatabaseError("state format " + std::to_string(format) + ", this server reads " +
-                                    std::to_string(kUnixStateFormat) + " and " + std::to_string(kStateFormat));
+                                    std::to_string(kUnixStateFormat) + " to " + std::to_string(kStateFormat));
             job.station_key = rows.text(row, 0);
             job.seq = rows.integer(row, 1);
             job.effective_start = rows.real(row, 2);
@@ -87,9 +87,11 @@ std::vector<ProcessingJobRecord> ProcessingJobStore::load(const std::string& cha
                 spdlog::error("[ProcessingJobStore] job {} of {}: its taken materials are unreadable, kept without them: {}",
                               rows.text(row, 5), character_id, ex.what());
             }
-            if (format == kUnixStateFormat) {
-                // effective_start was converted by migration 19; the blob's start_time is converted here, once.
-                job.state.start_time = aoc::world::GameClock::from_unix(job.state.start_time);
+            if (format != kStateFormat) {
+                // effective_start was converted by migrations 19 and 232; the blob's start_time is converted here, once.
+                job.state.start_time = format == kUnixStateFormat
+                                           ? aoc::world::GameClock::from_unix(job.state.start_time)
+                                           : aoc::world::GameClock::from_previous_epoch(job.state.start_time);
                 save(job);
             }
         } catch (const std::exception& ex) {

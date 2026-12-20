@@ -267,8 +267,8 @@ inline bool mayoral_completed_already(const CommissionBook& book, const Commissi
 /// on the hour for retail's 60 minutes.
 /// `now` is the synchronized clock (world/game_clock.h, Unix time minus
 /// GameClock::kEpoch); the period is floored on the wall clock, so a board
-/// still refreshes on the hour and not at hh:13:20 (1781000000 mod 3600 =
-/// 800). The answer is on the synchronized clock again.
+/// still refreshes on the hour and not at hh:33:20 (1788500000 mod 3600 =
+/// 2000). The answer is on the synchronized clock again.
 double commission_refresh_time(double now, uint32_t refresh_minutes);
 
 /// FDateTime ticks of a synchronized second: GameClock::kEpoch is added back,

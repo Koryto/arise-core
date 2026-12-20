@@ -16532,6 +16532,75 @@ $pk$;
 delete from economy.character_currencies
  where currency_def in (6064629127877558273, 6064628901272551424);
 )SQL"},
+        // 232: the synchronized clock's epoch moves from 1781000000 to 1788500000 (aoc::world::GameClock::kEpoch and
+        // kPreviousEpoch, world/game_clock.h): on 2026-12-20 the clock passed 2^24, where a float -- the client's cast of
+        // StartTime + Duration -- steps by 2 s. Every time stored on the old clock moves back by the difference, 7500000 s,
+        // so it names the same instant on the new one; that is every table migrations 19 and 46 moved, and every one
+        // written on the clock since (mayoral commissions 21/112/135, the second objective 104, stabled vehicles 49 and
+        // ships 57/203, destinies, freehold plants, the home's respawn cooldown 152). A value of 0 or below is a store's
+        // "never" or "not yet" (0, -1) and stays; a time the move would take to 0 or below is held at 1, still long past
+        // (GameClock::from_previous_epoch, the same rule in code). The rule is monotonic, so every check that orders two
+        // times still holds. The state blob of craft.processing_jobs holds a start_time too: format 2 is converted in code
+        // on load (ProcessingJobStore, format 2 -> 3), not here. Tables on Unix time (elections, wars, guilds, buy orders,
+        // the marketplace, mail, population respawns, maintenance) do not move.
+        {232, "stored times move onto the synchronized clock of the new epoch",
+         R"SQL(
+update node.node_plots set building_phase_end  = greatest(building_phase_end  - 7500000, 1) where building_phase_end  > 0;
+update node.node_plots set expansion_phase_end = greatest(expansion_phase_end - 7500000, 1) where expansion_phase_end > 0;
+update node.node_mayor_commission_hands set refilled_at = greatest(refilled_at - 7500000, 1) where refilled_at > 0;
+update node.node_mayor_commissions set "time" = greatest("time" - 7500000, 1) where "time" > 0;
+
+update craft.processing_jobs set effective_start = greatest(effective_start - 7500000, 1) where effective_start > 0;
+update craft.character_processing_jobs set start_time = greatest(start_time - 7500000, 1) where start_time > 0;
+
+update quest.character_quests set accepted_at     = greatest(accepted_at     - 7500000, 1) where accepted_at     > 0;
+update quest.character_quests set completed_at    = greatest(completed_at    - 7500000, 1) where completed_at    > 0;
+update quest.character_quests set next_started_at = greatest(next_started_at - 7500000, 1) where next_started_at > 0;
+update quest.character_story_quests set started_at   = greatest(started_at   - 7500000, 1) where started_at   > 0;
+update quest.character_story_quests set completed_at = greatest(completed_at - 7500000, 1) where completed_at > 0;
+-- Each objective's started_at, in both shapes story_objectives_json has written (migration 46).
+update quest.character_story_quests q
+   set objectives = jsonb_set(q.objectives, '{objectives}', (
+         select coalesce(jsonb_agg(case when jsonb_typeof(o->'started_at') = 'number'
+                                             and (o->>'started_at')::double precision > 0
+                                        then jsonb_set(o, '{started_at}',
+                                                       to_jsonb(greatest((o->>'started_at')::double precision - 7500000, 1)))
+                                        else o end order by ord), '[]'::jsonb)
+           from jsonb_array_elements(q.objectives->'objectives') with ordinality as t(o, ord)))
+ where jsonb_typeof(q.objectives) = 'object' and jsonb_typeof(q.objectives->'objectives') = 'array';
+update quest.character_story_quests q
+   set objectives = (
+         select coalesce(jsonb_agg(case when jsonb_typeof(o->'started_at') = 'number'
+                                             and (o->>'started_at')::double precision > 0
+                                        then jsonb_set(o, '{started_at}',
+                                                       to_jsonb(greatest((o->>'started_at')::double precision - 7500000, 1)))
+                                        else o end order by ord), '[]'::jsonb)
+           from jsonb_array_elements(q.objectives) with ordinality as t(o, ord))
+ where jsonb_typeof(q.objectives) = 'array';
+update quest.character_destinies set started_at = greatest(started_at - 7500000, 1) where started_at > 0;
+update quest.character_destinies
+   set milestone_at = array(select case when m > 0 then greatest(m - 7500000, 1) else m end
+                              from unnest(milestone_at) with ordinality as t(m, ord) order by ord)
+ where cardinality(milestone_at) > 0;
+update quest.character_destiny_tasks set completed_at = greatest(completed_at - 7500000, 1) where completed_at > 0;
+
+update item.stabled_ships set created_at = greatest(created_at - 7500000, 1) where created_at > 0;
+update item.stabled_ships set updated_at = greatest(updated_at - 7500000, 1) where updated_at > 0;
+update item.stabled_ships set sunk_at    = greatest(sunk_at    - 7500000, 1) where sunk_at    > 0;
+update player.character_home set respawn_used_at = greatest(respawn_used_at - 7500000, 1) where respawn_used_at > 0;
+
+-- The timers written through to_timestamp() and read through extract(epoch from ...) (migrations 11, 49 and the plants').
+update world.gatherable_spawn_rows set due_at = to_timestamp(greatest(extract(epoch from due_at) - 7500000, 1))
+ where extract(epoch from due_at) > 0;
+update world.gatherable_spawns set remove_at = to_timestamp(greatest(extract(epoch from remove_at) - 7500000, 1))
+ where extract(epoch from remove_at) > 0;
+update world.gatherable_spawns set replace_at = to_timestamp(greatest(extract(epoch from replace_at) - 7500000, 1))
+ where extract(epoch from replace_at) > 0;
+update player.stabled_vehicles set deploy_due_at = to_timestamp(greatest(extract(epoch from deploy_due_at) - 7500000, 1))
+ where extract(epoch from deploy_due_at) > 0;
+update node.freehold_plants set planted_at = to_timestamp(greatest(extract(epoch from planted_at) - 7500000, 1))
+ where extract(epoch from planted_at) > 0;
+)SQL"},
     };
     return all;
 }

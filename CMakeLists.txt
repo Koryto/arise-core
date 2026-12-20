@@ -3661,6 +3661,7 @@ set(AOC_TEST_TARGETS
     test_mayor_messages
     test_node_reputations
     test_game_clock
+    test_game_clock_epoch_migration
     test_warehouse_store
     test_friends_notice
     test_friends
@@ -6647,6 +6648,11 @@ add_test(NAME test_lingering_effect_codec COMMAND test_lingering_effect_codec)
 
 add_executable(test_game_clock src/tests/test_game_clock.cpp)
 target_include_directories(test_game_clock PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+# Migration 232 (storage/postgres/schema.h) against world/game_clock.h: every stored time moves by the change of epoch,
+# held above 0, in every table written on the synchronized clock. Reads the migration's text; no database.
+add_executable(test_game_clock_epoch_migration src/tests/test_game_clock_epoch_migration.cpp)
+target_include_directories(test_game_clock_epoch_migration PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(test_game_clock_epoch_migration PRIVATE aoc_postgres_connection)
 
 # The time of day (world/world_time.h, docs/time-of-day.md): the client's game clock at 6x by day and 9x by
 # night against retail's ClientSetTime pairs, the next time an hour comes round, the scalars a client holds.
@@ -8125,6 +8131,8 @@ set(_aoc_standalone_candidates
     test_money_tag
     test_relevancy_tiers
     test_tick_profile
+    test_game_clock
+    test_game_clock_epoch_migration
     link_check_aoc_module_migrations
     link_check_aoc_postgres_connection
     link_check_aoc_client_mod

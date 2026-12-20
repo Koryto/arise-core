@@ -244,10 +244,11 @@ void check_list() {
     expected.push_back(229);  // public.schema_version module namespace column and (module, version) primary key
     expected.push_back(230);  // shop supporter nameplate titles default ON (#2024)
     expected.push_back(231);  // strip non-base Money-tier currency rows (Silver/Gold)
+    expected.push_back(232);  // stored times move onto the synchronized clock of the new epoch (world/game_clock.h)
     std::vector<int> shipped;
     // The core's own list: 155, 157, 159, 181, 188, 198 and 217 are the anti-cheat module's (modules/anticheat/tests/test_migrations.cpp pins them and the merged list).
     for (const auto& migration : core_migrations()) shipped.push_back(migration.version);
-    check(shipped == expected, "core_migrations() must match the shipped versions through 231, less the module's 155, 157, 159, 181, 188, 198 and 217");
+    check(shipped == expected, "core_migrations() must match the shipped versions through 232, less the module's 155, 157, 159, 181, 188, 198 and 217");
     // 86 restates the seven-argument item.replace_inventory that 84 made, with the enchantment column. A later migration
     // that restates the function from an older copy, or drops it and makes a new one as 84 did, would make every save
     // after it write level 0 without an error, so each one must keep the column. One that restated the six-argument
@@ -469,7 +470,7 @@ int main() {
             pre_wallets.adjust("wm-a", aoc::protocol::emit::WalletCodec::kGold, 2000, aoc::test::kSeedMoney);
             pre_wallets.adjust("wm-a", aoc::protocol::emit::WalletCodec::kSilver, 50, aoc::test::kSeedMoney);
         }
-        check(apply_schema(database) == 231, "the full list must take the database to 231");
+        check(apply_schema(database) == 232, "the full list must take the database to 232");
         {
             WalletStore post_wallets(database);
             const auto after_231 = post_wallets.load("wm-a");

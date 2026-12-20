@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Server-Owned Recipe Cost Patches (`config/recipe-cost-patches.json`):** Generic validated substitution layer for null-item general crafting costs (`CraftingRecipeCatalog::apply_general_cost_patches`, `rcosts:` mod-channel endpoint).
 
 ### Fixed
+- **Synchronized Clock Re-Epoch (`GameClock::kEpoch` 1788500000, migration `232`):** On 2026-12-20 the clock passed 2^24, past which the client's float cast of absolute times (processing jobs, cooldowns, timers) loses whole seconds. The epoch moves forward 7,500,000 s, migration `232` moves every stored synchronized-clock time by the same amount (holding `0`/`-1` sentinels), and processing-job state blobs convert on load (format 2 -> 3). The new epoch runs out on 2027-03-17 (`test_game_clock`, now in the standalone suite, fails then); `test_game_clock_epoch_migration` pins the migration to the epoch.
 - **Combat:** Isolate `EmoteGroup` abilities from `DefaultGroup` casts (`montage_group_of`).
 - **World:** Spawn Befallen Forge crafting and metalworking stations, and add Carphin back-entrance river path and tower backup restricted volumes.
 

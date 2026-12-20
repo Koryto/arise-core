@@ -57,7 +57,7 @@ int main() {
         add(staff, 8, false);
         add(delegated, 9, false);
     }
-    assert(apply_schema(database) == 231);
+    assert(apply_schema(database) == 232);
     PermissionService service(database);
     GmModerationStore moderation(database);
     assert(service.active_policy(account(2))->role == "admin");
