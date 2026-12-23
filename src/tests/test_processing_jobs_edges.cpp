@@ -7,6 +7,7 @@
 #include "world/processing_jobs.h"
 #include "protocol/emit/bunch_writer.h"
 #include "protocol/wire/ue5_primitives.h"
+#include "world/game_clock.h"
 #include "world/recipe_craft.h"
 #include <nlohmann/json.hpp>
 #include <bit>
@@ -50,7 +51,8 @@ void verify_state_wire_encoding(const StationCraftItemState& state) {
 
     assert((ue5::read_bits(data, len, at, 64) == state.recipe));
     assert((ue5::read_bits(data, len, at, 64) == state.sub_recipe));
-    assert((std::bit_cast<double>(ue5::read_bits(data, len, at, 64)) == state.start_time));
+    // StartTime on the client's clock (GameClock::to_client).
+    assert((std::bit_cast<double>(ue5::read_bits(data, len, at, 64)) == GameClock::to_client(state.start_time)));
     assert((std::bit_cast<float>(static_cast<uint32_t>(ue5::read_bits(data, len, at, 32))) == state.duration));
     assert((static_cast<int32_t>(ue5::read_bits(data, len, at, 32)) == state.quantity));
 

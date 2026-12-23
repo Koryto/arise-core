@@ -1523,8 +1523,8 @@ double GameServer::world_seconds() const {
 }
 
 
-/// The clock an absolute time stated to a client is read on: aoc::world::GameClock, Unix time less a fixed
-/// epoch, so it sits in retail's range and is exact in the client's float casts. Not `world_seconds()`: the
+/// The clock every absolute time on the server is read on: aoc::world::GameClock, Unix time. The codecs state
+/// it on the client's clock (GameClock::to_client), in retail's range and exact in its float casts. Not `world_seconds()`: the
 /// ability component measures a cooldown against the game instance's clock, which only ever moves forward
 /// (docs/cooldown-clock.md, "The server's clock (2026-09-30)").
 double GameServer::synchronized_seconds() const { return aoc::world::GameClock::seconds(); }

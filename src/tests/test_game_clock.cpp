@@ -32,5 +32,20 @@ int main() {
     assert(GameClock::from_client(GameClock::to_client(now)) == now);
     for (const double sentinel : {0.0, -1.0})
         assert(GameClock::to_client(sentinel) == sentinel && GameClock::from_client(sentinel) == sentinel);
+
+    // A time from before the client's clock began (115 days before boot, or a 2020 date) goes out as kEarliest, never
+    // as 0 or below where it would read as a sentinel, and reads back as the earliest time the clock can state.
+    for (const double old : {epoch, epoch - 1.0, 1'600'000'000.0, 1.0}) {
+        assert(GameClock::to_client(old) == GameClock::kEarliest);
+        assert(GameClock::from_client(GameClock::to_client(old)) == epoch + GameClock::kEarliest);
+    }
+    assert(GameClock::to_client(epoch + GameClock::kEarliest) == GameClock::kEarliest);
+    assert(GameClock::from_client(GameClock::to_client(epoch + 2.0)) == epoch + 2.0);
+
+    // The test seam: an epoch pinned at 0 states a retail capture's own clock values bit for bit.
+    GameClock::pin_epoch_for_tests(0);
+    assert(GameClock::epoch() == 0);
+    assert(GameClock::to_client(13'796'195.66855245) == 13'796'195.66855245);
+    assert(GameClock::to_client_whole(14'231'723) == 14'231'723);
     std::cout << "test_game_clock: ok\n";
 }
