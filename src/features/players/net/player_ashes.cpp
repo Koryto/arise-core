@@ -109,6 +109,7 @@ AshesOutcome PlayerAshes::settle(const AshesDeath& death, Clock::time_point now,
             entry.died_at = death.died_at;
             entry.name = death.name;
             entry.tier = sink_.corruption_tier(death.char_id);
+            entry.tier_latched = true;
             found = deaths_.insert_or_assign(death.char_id, std::move(entry)).first;
         }
         auto& entry = found->second;
@@ -117,8 +118,15 @@ AshesOutcome PlayerAshes::settle(const AshesDeath& death, Clock::time_point now,
             // every later ask, the revive's last one included, finds it settled.
             const bool first = !(entry.ledger.settled_for && *entry.ledger.settled_for == death.died_at);
             entry.ledger.settled(death.died_at);
-            if (first) spdlog::info("[Ashes] The death of {} costs nothing (General_Unstuck, or a GM's kill): their bags are left as they are and no pile is laid", death.name);
+            if (first) spdlog::info("[Ashes] The death of {} costs nothing (GM kill): their bags are left as they are and no pile is laid", death.name);
             return first ? AshesOutcome::Exempt : AshesOutcome::Settled;
+        }
+        if (!entry.tier_latched) {
+            // Entry was pre-registered (General_Unstuck) before the first settle ask: latch Corruption_Tier now,
+            // before settle_player_death clears Corruption. If corruption_tier throws, tier_latched remains false
+            // so the next ask retries without losing drop_all_materials.
+            entry.tier = sink_.corruption_tier(death.char_id);
+            entry.tier_latched = true;
         }
         if (!entry.body && death.body) {
             entry.body = death.body;
@@ -154,6 +162,21 @@ bool PlayerAshes::exempt(const std::string& char_id, const std::string& name, Cl
     entry.died_at = died_at;
     entry.name = name;
     entry.exempt = true;
+    deaths_.insert_or_assign(char_id, std::move(entry));
+    return true;
+}
+
+bool PlayerAshes::mark_drop_all_materials(const std::string& char_id, const std::string& name, Clock::time_point died_at) {
+    const auto found = deaths_.find(char_id);
+    if (found != deaths_.end() && found->second.died_at == died_at) {
+        if (found->second.drop_all_materials && !found->second.exempt) return true;
+        spdlog::warn("[Ashes] The death of {} was already tracked before mark_drop_all_materials; keeping existing settlement mode", name);
+        return false;
+    }
+    Entry entry;
+    entry.died_at = died_at;
+    entry.name = name;
+    entry.drop_all_materials = true;
     deaths_.insert_or_assign(char_id, std::move(entry));
     return true;
 }
@@ -202,9 +225,12 @@ AshesOutcome PlayerAshes::lay(const AshesDeath& death, Entry& entry, Clock::time
     }
     if (!entry.body) return fail(death, entry, now, reviving, "where they lie is not known");
     const InventorySnapshot bags = stored ? *stored : InventorySnapshot{};  // no stored bags (or memory-only ones): nothing to lose, and still a pile to draw
+    const auto material_loss = entry.drop_all_materials
+                                   ? aoc::players::MaterialDeathLoss::DropAll
+                                   : aoc::players::MaterialDeathLoss::Standard;
     const auto plan = aoc::players::plan_death_loss(
         bags, sink_.corrupted_drop(entry.tier), sink_.glint_tiers(), [this](const ItemInstance& item) { return sink_.traits_of(item); }, dice_,
-        sink_.glint_destroy_percent(), sink_.glint_drop_percent());
+        sink_.glint_destroy_percent(), sink_.glint_drop_percent(), material_loss);
 
     // The write of a plan, with the Glint payment `glint` (or none).
     const auto compose = [&](const aoc::world::GlintFeePayment* glint) {

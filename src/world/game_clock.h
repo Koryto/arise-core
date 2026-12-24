@@ -1,6 +1,6 @@
 #pragma once
 // The server's synchronized clock: Unix seconds, the one every absolute time on the server (cooldowns, gathering and
-// spawn timers, plot phase ends, processing jobs, quests) is read on and every stored one persisted on (migration 232).
+// spawn timers, plot phase ends, processing jobs, quests) is read on and every stored one persisted on (migration 233).
 // The client reads these times on its own clock and casts them to float, so the codecs state them with to_client.
 // docs/cooldown-clock.md "The server's clock (2026-09-30)", probe P1 (docs/crafting-wire.md "Probe P1").
 #include <atomic>

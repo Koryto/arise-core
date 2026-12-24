@@ -42,7 +42,7 @@ int main() {
     assert(GameClock::to_client(epoch + GameClock::kEarliest) == GameClock::kEarliest);
     assert(GameClock::from_client(GameClock::to_client(epoch + 2.0)) == epoch + 2.0);
 
-    // The test seam: an epoch pinned at 0 states a retail capture's own clock values bit for bit.
+    // The test seam: an epoch pinned at 0 states retail's own clock values bit for bit.
     GameClock::pin_epoch_for_tests(0);
     assert(GameClock::epoch() == 0);
     assert(GameClock::to_client(13'796'195.66855245) == 13'796'195.66855245);

@@ -19,6 +19,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 #include <nlohmann/json.hpp>
 
@@ -421,5 +422,27 @@ private:
 // cell (25600 cm), a player is ever in range of at most a 3x3 neighbourhood
 // of cells.
 double foliage_cell_distance_cm(const FoliageCell& cell, double player_x_cm, double player_y_cm);
+
+// The order `tick_foliage_cells` opens one connection's cells in, nearest
+// first by `distance_of(actor)` (`foliage_cell_distance_cm` from the player).
+// The pass opens at most `population_opens_per_tick_` cells a connection per
+// tick, and the up to nine cells of a 3x3 neighbourhood (more with the
+// duplicate-named ones) can be more than that. In actor order, the order
+// `foliage_cells_near` returns them in, the cell the player stands in could
+// wait a tick behind cells further off, and a node reached right after a
+// login or a teleport then had no F prompt and no cast bar
+// (docs/open-defects.md, "a node reached before its cell is open"). Nearest
+// first, the player's own cell (distance 0) opens on the first tick and the
+// rest of the budget goes to the cells nearest it. Equal distances keep actor
+// order, so the budget still goes to the same cells tick after tick.
+template <class DistanceOf>
+void order_foliage_opens_nearest_first(std::vector<uint64_t>& actors, DistanceOf&& distance_of) {
+    if (actors.size() < 2) return;
+    std::vector<std::pair<double, uint64_t>> keyed;
+    keyed.reserve(actors.size());
+    for (const auto actor : actors) keyed.emplace_back(distance_of(actor), actor);
+    std::sort(keyed.begin(), keyed.end());
+    for (size_t i = 0; i < keyed.size(); ++i) actors[i] = keyed[i].second;
+}
 
 }

@@ -1,6 +1,5 @@
 #include "features/crafting/storage/processing_job_store.h"
 
-
 #include <spdlog/spdlog.h>
 
 #include <cstdio>
@@ -62,6 +61,12 @@ std::pair<CraftItemState, std::optional<ProcessingJobBase>> ProcessingJobStore::
     return out;
 }
 
+double ProcessingJobStore::unix_queue_time(double queue_time, double effective_start) {
+    if (queue_time <= 0) return queue_time;
+    const double unix_seconds = queue_time + static_cast<double>(kFixedEpoch);
+    return unix_seconds - effective_start > kReepoch232Shift / 2 ? unix_seconds - kReepoch232Shift : unix_seconds;
+}
+
 std::vector<ProcessingJobRecord> ProcessingJobStore::load(const std::string& character_id) {
     auto session = database_.session();
     // Migration 167: craft.processing_jobs_of, the character's rows by seq, in the columns read below.
@@ -79,16 +84,27 @@ std::vector<ProcessingJobRecord> ProcessingJobStore::load(const std::string& cha
             job.seq = rows.integer(row, 1);
             job.effective_start = rows.real(row, 2);
             std::tie(job.state, job.base) = decode_state(rows.text(row, 3));
+            bool taken_read = true;
             try {
                 job.taken = decode_taken(rows.text(row, 6));
             } catch (const std::exception& ex) {
                 // The job itself is whole: it stays claimable, only an orphan refund has nothing to give back.
+                taken_read = false;
                 spdlog::error("[ProcessingJobStore] job {} of {}: its taken materials are unreadable, kept without them: {}",
                               rows.text(row, 5), character_id, ex.what());
             }
-            if (format == kFixedEpochStateFormat && job.state.start_time > 0)
-                job.state.start_time += static_cast<double>(kFixedEpoch);
-            if (format != kStateFormat) save(job);  // written back as format 3, once
+            if (format == kFixedEpochStateFormat)
+                job.state.start_time = unix_queue_time(job.state.start_time, job.effective_start);
+            // An older row is written back as format 3. Only when `taken` was read (a save would write it back empty) and
+            // without losing the job to a failed write: the conversion is repeatable, so the next load tries again.
+            if (format != kStateFormat && taken_read) {
+                try {
+                    save(job);
+                } catch (const std::exception& ex) {
+                    spdlog::error("[ProcessingJobStore] job {} of {}: its converted queue time was not saved: {}",
+                                  rows.text(row, 5), character_id, ex.what());
+                }
+            }
         } catch (const std::exception& ex) {
             // Not deleted: the row stays in the table for an operator (and a later server that reads it).
             spdlog::error("[ProcessingJobStore] job {} of {} skipped, its row kept: {}", rows.text(row, 5), character_id,

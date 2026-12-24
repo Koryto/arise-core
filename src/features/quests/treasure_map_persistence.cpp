@@ -1,6 +1,7 @@
 #include "features/quests/treasure_map_persistence.h"
 #include "storage/postgres/story_quest_store.h"
 #include "world/game_clock.h"
+#include "world/world_ground.h"
 
 #include <algorithm>
 #include <cmath>
@@ -278,12 +279,13 @@ TreasurePersistenceResult decide_reconciliation(
     }
 }
 
-void validate_live_pile(const storage::pg::LootPileRow& row, const std::string& owner, const StoryQuestInstance& final) {
+void validate_live_pile(const storage::pg::LootPileRow& row, const std::string& owner, const StoryQuestInstance& final,
+                        double pile_z_cm) {
     require(final.treasure && final.treasure->pile, "live pile validation needs an immutable receipt");
     const auto& t = *final.treasure;
     require(t.pile && row.id == commission_guid_hex(t.pile->instance) && row.pile.owner_character_id() == owner &&
             row.pile.kind() == LootPileKind::Ordinary && row.x == t.socket_position_cm[0] &&
-            row.y == t.socket_position_cm[1] && row.z == t.socket_position_cm[2] && row.yaw == 0 &&
+            row.y == t.socket_position_cm[1] && row.z == pile_z_cm && row.yaw == 0 &&
             std::isfinite(row.remaining_seconds) && row.remaining_seconds > 0, "live pile identity/owner/position differs");
     for (const auto& [slot, item] : row.pile.items()) {
         const auto original = t.pile->contents.find(slot);
@@ -293,6 +295,40 @@ void validate_live_pile(const storage::pg::LootPileRow& row, const std::string& 
                 item.quality == expected.quality && item.quantity > 0 && item.quantity <= expected.quantity,
                 "live pile contents contradict the immutable receipt");
     }
+}
+
+namespace {
+// The ground the pile stands on over a buried socket: the landscape, or the top of a structure that sinks into its slab and pokes above
+// it (one solid with it in `floors`, so `landscape_z` alone is inside the rock). `settle` from the landscape's z climbs out of that
+// solid, with a rise that takes in a tower, but never to more than the dig's reach over the landscape (kBuriedLiftMaxCm, measured from
+// the landscape the digger stood on, not from the socket, so a deep socket does not shrink it below the solid `drawn` is in): a taller
+// cliff or mountain keeps the landscape (inside it, as it was) and not a summit the digger could not have reached.
+double landscape_ground(const WorldGround& ground, double x, double y, double drawn) {
+    world::SettleReach reach;
+    reach.rise_cm = kBuriedLiftMaxCm;
+    const auto top = ground.settle(x, y, drawn, {}, reach);
+    return top && std::isfinite(top->z) ? std::max(drawn, top->z) : drawn;
+}
+} // namespace
+
+double pile_ground_z(const WorldGround& ground, const std::array<double, 3>& socket_cm) {
+    // The landscape drawn over the socket; none over a visibility hole (a cave mouth) or without ground data.
+    const auto drawn = ground.landscape_z(socket_cm[0], socket_cm[1]);
+    // The landscape counts only within the dig's reach of the socket: nobody standing on it digs from farther than the largest
+    // MinItemUseDistance (3000 cm, design/story-quests.json), so a socket deeper than that was dug from underground (a cave
+    // under the mountain), where the landscape is not the player's ground.
+    const bool landscape = drawn && std::isfinite(*drawn) && *drawn - socket_cm[2] <= kBuriedLiftMaxCm;
+    // The socket is the pile's feet, settled with the spawn's own reach (SettleReach's defaults).
+    const auto floor = ground.settle(socket_cm[0], socket_cm[1], socket_cm[2]);
+    if (!floor || !std::isfinite(floor->z)) {
+        // Nothing within the reach. A socket buried deeper than the 7 m rise has the landscape over it: the pile goes up onto it.
+        return landscape && socket_cm[2] < *drawn ? landscape_ground(ground, socket_cm[0], socket_cm[1], *drawn) : socket_cm[2];
+    }
+    // A floor under the drawn landscape (a rock sunk in the ground, a cellar under it, down to the 37 m reach) is under the ground the
+    // pile was dug out of, where the player on the landscape does not see it: stand the pile on the landscape. A terrain floor is not buried
+    // (a secondary cave landscape under the mountain's drawn surface, as in under_landscape): it stays.
+    if (landscape && !floor->terrain && floor->z < *drawn - kUnderLandscapeMinCm) return landscape_ground(ground, socket_cm[0], socket_cm[1], *drawn);
+    return floor->z;
 }
 
 double remaining_lifetime(const StoryQuestInstance& final, double synced_now) {
@@ -314,25 +350,26 @@ TreasureMapPersistence::TreasureMapPersistence(storage::pg::Database& database, 
     : database_(database), inventory_(inventory), story_catalog_(story_catalog), definitions_(definitions) {}
 
 std::optional<storage::pg::LootPileRow> TreasureMapPersistence::live_pile(
-    const std::string& owner, const StoryQuestInstance& final) {
+    const std::string& owner, const StoryQuestInstance& final, double pile_z_cm) {
     if (!final.treasure || !final.treasure->pile) return std::nullopt;
     auto pile = storage::pg::LootPileStore(database_).find(commission_guid_hex(final.treasure->pile->instance));
     if (!pile) return std::nullopt;
     // find is a read, never purge/load/save; do not expose an expired row even if a
     // provider returns one. NaN is corruption, not expiry.
     if (std::isfinite(pile->remaining_seconds) && pile->remaining_seconds <= 0) return std::nullopt;
-    treasure_persistence::validate_live_pile(*pile, owner, final);
+    treasure_persistence::validate_live_pile(*pile, owner, final, pile_z_cm);
     return pile;
 }
 
 TreasurePersistenceResult TreasureMapPersistence::commit(
     const std::string& owner, Operation operation, const StoryQuestInstance& final,
-    const std::optional<TreasureOwnedItem>& map, const std::optional<TreasureOwnedItem>& kit) {
+    const std::optional<TreasureOwnedItem>& map, const std::optional<TreasureOwnedItem>& kit, std::optional<double> pile_z_cm) {
     bool commit_lock_acquired = false;
     bool acknowledged = false;
     try {
         require(!owner.empty(), "treasure commit needs an owner");
         treasure_persistence::validate_request(operation, final, map, kit, story_catalog_);
+        require(operation != Operation::Dig || (pile_z_cm && std::isfinite(*pile_z_cm)), "treasure pile height is not a number");
         // Also blocks operations after disconnect when an old unknown transaction
         // still owns the commit lock. No pre-barrier read-back or implicit retry.
         if (!inventory_.resync_after_commit(owner)) return answer(Outcome::Unknown, "prior owner commit still pending");
@@ -356,7 +393,7 @@ TreasurePersistenceResult TreasureMapPersistence::commit(
                     const double remaining = treasure_persistence::remaining_lifetime(final, GameClock::seconds());
                     storage::pg::LootPileStore::insert_new(session, commission_guid_hex(t.pile->instance),
                         LootPile(owner, t.pile->contents, LootPileKind::Ordinary),
-                        t.socket_position_cm[0], t.socket_position_cm[1], t.socket_position_cm[2], remaining, 0);
+                        t.socket_position_cm[0], t.socket_position_cm[1], *pile_z_cm, remaining, 0);
                 }
                 // MUST be last: save_together itself does not take this lock.
                 Repository::lock_commit(session, owner);
@@ -368,7 +405,7 @@ TreasurePersistenceResult TreasureMapPersistence::commit(
         auto result = answer(Outcome::Committed);
         result.quest = final;
         result.inventory = inventory_.load(owner);
-        if (operation == Operation::Dig) result.pile = live_pile(owner, final);
+        if (operation == Operation::Dig) result.pile = live_pile(owner, final, *pile_z_cm);
         return result;
     } catch (const TreasureMapStoredElsewhere& e) {
         // Thrown by the companion before lock_commit: nothing was stored.
@@ -390,7 +427,7 @@ TreasurePersistenceResult TreasureMapPersistence::commit(
 
 TreasurePersistenceResult TreasureMapPersistence::reconcile(
     const std::string& owner, Operation operation, const StoryQuestInstance& final,
-    const std::optional<TreasureOwnedItem>& map, const std::optional<TreasureOwnedItem>& kit) {
+    const std::optional<TreasureOwnedItem>& map, const std::optional<TreasureOwnedItem>& kit, std::optional<double> pile_z_cm) {
     try {
         require(!owner.empty(), "treasure reconciliation needs an owner");
         // No read of inventory, quest or pile is permitted before this barrier.
@@ -400,7 +437,8 @@ TreasurePersistenceResult TreasureMapPersistence::reconcile(
         auto journal = Store(database_).load(owner);
         const auto owned = treasure_owned_inventory(*snapshot, story_catalog_, definitions_);
         treasure_persistence::validate_request(operation, final, map, kit, story_catalog_);
-        auto pile = operation == Operation::Dig ? live_pile(owner, final) : std::nullopt;
+        require(operation != Operation::Dig || (pile_z_cm && std::isfinite(*pile_z_cm)), "treasure pile height is not a number");
+        auto pile = operation == Operation::Dig ? live_pile(owner, final, *pile_z_cm) : std::nullopt;
         auto result = treasure_persistence::decide_reconciliation(true, operation, final, map, kit,
                                                                  journal.quests, owned, pile.has_value(), story_catalog_);
         if (result.outcome != Outcome::Unknown) {
@@ -414,22 +452,24 @@ TreasurePersistenceResult TreasureMapPersistence::reconcile(
 
 TreasurePersistenceResult TreasureMapPersistence::commit_accept(const std::string& owner,
     const StoryQuestInstance& candidate, const TreasureOwnedItem& map) {
-    return commit(owner, Operation::Accept, candidate, map, std::nullopt);
+    return commit(owner, Operation::Accept, candidate, map, std::nullopt, std::nullopt);
 }
-TreasurePersistenceResult TreasureMapPersistence::commit_dig(const std::string& owner, const TreasureDigPlan& plan) {
-    return commit(owner, Operation::Dig, plan.quest, plan.map, plan.kit);
+TreasurePersistenceResult TreasureMapPersistence::commit_dig(const std::string& owner, const TreasureDigPlan& plan,
+                                                             double pile_z_cm) {
+    return commit(owner, Operation::Dig, plan.quest, plan.map, plan.kit, pile_z_cm);
 }
 TreasurePersistenceResult TreasureMapPersistence::commit_abandon(const std::string& owner, const TreasureAbandonPlan& plan) {
-    return commit(owner, Operation::Abandon, plan.quest, plan.map, std::nullopt);
+    return commit(owner, Operation::Abandon, plan.quest, plan.map, std::nullopt, std::nullopt);
 }
 TreasurePersistenceResult TreasureMapPersistence::reconcile_accept(const std::string& owner,
     const StoryQuestInstance& candidate, const TreasureOwnedItem& map) {
-    return reconcile(owner, Operation::Accept, candidate, map, std::nullopt);
+    return reconcile(owner, Operation::Accept, candidate, map, std::nullopt, std::nullopt);
 }
-TreasurePersistenceResult TreasureMapPersistence::reconcile_dig(const std::string& owner, const TreasureDigPlan& plan) {
-    return reconcile(owner, Operation::Dig, plan.quest, plan.map, plan.kit);
+TreasurePersistenceResult TreasureMapPersistence::reconcile_dig(const std::string& owner, const TreasureDigPlan& plan,
+                                                                double pile_z_cm) {
+    return reconcile(owner, Operation::Dig, plan.quest, plan.map, plan.kit, pile_z_cm);
 }
 TreasurePersistenceResult TreasureMapPersistence::reconcile_abandon(const std::string& owner, const TreasureAbandonPlan& plan) {
-    return reconcile(owner, Operation::Abandon, plan.quest, plan.map, std::nullopt);
+    return reconcile(owner, Operation::Abandon, plan.quest, plan.map, std::nullopt, std::nullopt);
 }
 } // namespace aoc::features::quests

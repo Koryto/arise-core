@@ -92,6 +92,23 @@ struct AppearanceVisibility {
     }
 };
 
+// Head-only cosmetics equipped in EquipSlot::Costume (71). Full costumes
+// replace every armor slot when slot 71 enters AppearanceIDs, whereas a
+// head-only cosmetic (e.g. Cosmetic_Costume_ElfHat) only dresses the head.
+// Emitting its Helmet-slot appearance proxy under EquipSlot::Helmet (1) keeps
+// all combat body armor visible while the player's real combat helmet and its
+// stats stay in slot 1.
+inline constexpr uint64_t kElfHatCosmeticItemId = 0x5429f10000010000ULL;
+inline constexpr uint64_t kElfHatHeadProxyItemId = 0x5429f1000001001fULL;
+
+inline uint64_t head_only_costume_appearance_id(uint64_t item_id) {
+    return item_id == kElfHatCosmeticItemId ? kElfHatHeadProxyItemId : 0ULL;
+}
+
+inline bool is_head_only_costume(uint64_t item_id) {
+    return head_only_costume_appearance_id(item_id) != 0ULL;
+}
+
 std::vector<world::AppearanceEntry> equipment_appearance(const InventorySnapshot& inventory,
                                                          AppearanceVisibility visible = {});
 }

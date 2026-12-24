@@ -8,7 +8,7 @@
 // count survive a relog and a restart.
 //
 // The GUIDs are FGuids as 32 hex digits; accepted_at and completed_at are
-// Unix seconds (world/game_clock.h; migration 232), to the last bit a
+// Unix seconds (world/game_clock.h; migration 233), to the last bit a
 // double holds.
 // A commission with a second objective (CommissionInstance::next) keeps it in the five next_ columns, all
 // null for one with a single objective; a row with only some of them set is refused as it is read.

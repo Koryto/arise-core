@@ -188,11 +188,16 @@ public:
     /// chance this death has; neither the settle delay nor a pending retry holds it back then. Never throws.
     AshesOutcome settle(const AshesDeath& death, Clock::time_point now, bool reviving = false);
 
-    /// The death `died_at` of `char_id` costs nothing: General_Unstuck's hit and a GM's kill (docs/player-death-ashes.md "Deaths that cost nothing", emulator policy). It is told BEFORE
+    /// The death `died_at` of `char_id` costs nothing: a GM's kill (`player.kill`, docs/player-death-ashes.md "Deaths that cost nothing", emulator policy). It is told BEFORE
     /// the death's first ask, which reads it once: that ask settles the death without reading the bags, asking the tier, writing or laying a pile. Per death: the character's next
-    /// death is asked as any other. True when the death is exempt; false when it was asked about already (a pile may be laid or on its way, and an exemption cannot give it back).
+    /// death is asked as any other. True when the death is exempt; false when it was asked about already or marked drop-all (a pile may be laid or on its way, and an exemption cannot give it back).
     /// Never throws.
     bool exempt(const std::string& char_id, const std::string& name, Clock::time_point died_at);
+
+    /// Marks the death `died_at` of `char_id` as a General_Unstuck death: 100% of crafting materials drop into the ash pile (0% destroyed, 0% kept), while Glint (R3)
+    /// and corrupted drops (R5) follow normal death rules. Must be called before the death's first `settle` ask; returns false if that death was already asked about or exempt.
+    /// Never throws.
+    bool mark_drop_all_materials(const std::string& char_id, const std::string& name, Clock::time_point died_at);
 
     /// The stores whose outcome is not known, read back (a second after each read that could not be made or found nothing, until each is found or given up after the
     /// pile's lifetime). Called from the pile tick (GameServer::tick_loot_piles), whether or not the character is dead, online or alive: a store found committed settles its
@@ -233,6 +238,8 @@ private:
         bool airborne = false;             // latched with `body`: the body died in the air
         std::string pile_id;               // minted on the first try and kept by every later one: a death has ONE pile
         bool exempt = false;               // this death costs nothing (`exempt`): set before the first ask, read at it
+        bool drop_all_materials = false;   // General_Unstuck: 100% of crafting materials drop to the ash pile (0% destroyed, 0% kept)
+        bool tier_latched = false;         // whether `tier` was read from `sink_.corruption_tier` on the first settle ask
         aoc::world::DeathCrateLedger ledger;  // the same account of a death's settle as the crate's: once, a combat tick after, a retry a second later
     };
     /// A committed pile that is not in the world yet. Kept apart from the death's entry: the next death of the same character replaces that.

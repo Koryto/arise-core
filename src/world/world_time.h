@@ -147,9 +147,9 @@ inline double real_between(double from, double to, const TimeRates& rates) {
     return real;
 }
 
-/// The Unix time the world clock counts from: 2026-06-09, which the synchronized clock read 0 at until migration 232
-/// made it Unix time (world/game_clock.h). Kept so the time of day carries on from the one servers before it stated.
-inline constexpr double kCountsFrom = 1'781'000'000.0;
+/// The Unix time the world clock counts from: 2026-08-31, which the synchronized clock read 0 at until migration 233
+/// made it Unix time (world/game_clock.h). Kept so the game date and hour carry on from the ones servers before it stated.
+inline constexpr double kCountsFrom = 1'788'200'000.0;
 
 /// The world clock's game time at synchronized time `sync` (Unix seconds) when nothing has moved it: 00:00 of day
 /// 1157 advanced by the real seconds since kCountsFrom at `rates`. Deterministic, so a restarted server with the same rates carries on where

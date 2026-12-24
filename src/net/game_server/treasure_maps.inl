@@ -30,13 +30,21 @@ struct TreasureSink final : aoc::world::ITreasureMapSink {
     aoc::items::InventorySnapshot before;
     std::optional<aoc::features::quests::TreasurePersistenceResult> last;
     TreasureSink(GameServer& s, std::string character) : server(s), owner(std::move(character)) {}
+    // The pile lies on the ground under the socket, not at the socket's own z (docs/open-defects.md, "A dug-up treasure pile
+    // floats in the air"): the floor a spawn point settles onto (features/quests/treasure_map_persistence.h, pile_ground_z).
+    // The same ground gives a reconcile the z its commit wrote. No hunt on the plan: the store refuses it before it reads the z.
+    double pile_z_of(const aoc::world::TreasureDigPlan& plan) {
+        if (!plan.quest.treasure) return 0.0;
+        return aoc::features::quests::treasure_persistence::pile_ground_z(server.world_ground(),
+                                                                          plan.quest.treasure->socket_position_cm);
+    }
     aoc::world::TreasureCommitResult commit(const aoc::world::TreasureDigPlan& plan) override {
-        last = server.treasure_store().commit_dig(owner, plan);
+        last = server.treasure_store().commit_dig(owner, plan, pile_z_of(plan));
         if (!last->diagnostic.empty()) spdlog::info("[Treasure] {}'s dig commit: {}", owner, last->diagnostic);
         return last->outcome;
     }
     aoc::world::TreasureCommitResult reconcile(const aoc::world::TreasureDigPlan& plan) override {
-        last = server.treasure_store().reconcile_dig(owner, plan);
+        last = server.treasure_store().reconcile_dig(owner, plan, pile_z_of(plan));
         if (!last->diagnostic.empty()) spdlog::info("[Treasure] {}'s dig reconcile: {}", owner, last->diagnostic);
         return last->outcome;
     }

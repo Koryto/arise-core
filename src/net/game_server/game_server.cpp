@@ -971,6 +971,8 @@ bool GameServer::start() {
             building_node_mods_.emplace(aoc::world::BuildingNodeModCatalog::load(config_.design_directory / "building-node-mods.json"));
             spdlog::info("[SettlementBoons] {} buildings, {} expansions, {} node modifications loaded",
                          building_node_mods_->buildings(), building_node_mods_->expansions(), building_node_mods_->mods());
+            // 749 refuses a rank the node lacks the points for (docs/settlement-building-boons.md "Node points of a rank").
+            if (node_plots_) node_plots_->set_node_points(*building_node_mods_, [this](int64_t node) { return settlement_plots(node); });
         } catch (const std::exception& ex) {
             building_node_mods_.reset();
             spdlog::error("[SettlementBoons] design/building-node-mods.json could not be loaded ({}); no building gives a boon", ex.what());
@@ -9832,8 +9834,8 @@ void GameServer::connection_upkeep_locked(ClientState& cs, const std::string& cl
     // one decision and nothing tops a pool up in between.
     step("settle_player_death", [&] { settle_player_death(cs, addr, client_key); });
     // What the players watching this one see of it: lying dead or standing (RemotePlayers::dead_changed), and the health
-    // it fell with. On every pass, from the state alone: a bot's own death never settles above (it has no pawn
-    // replication to be ready), and the killing blow's health can fall inside `vitals_changed`'s period with no later
+    // it fell with. On every pass, from the state alone: a bot's own death settles above with no send to its own client
+    // (it has no pawn), which does not show the fall to anyone else, and the killing blow's health can fall inside `vitals_changed`'s period with no later
     // change to carry it (docs/remote-players.md "Death").
     step("show_death_to_viewers", [&] {
         // Health, mana and the death read off the seat, not a whole snapshot (its effects, skills and sheet): this runs
@@ -10355,11 +10357,14 @@ void GameServer::combat_loop() {
                     }
                 }
                 npc_combat().respawn(actor);
-                apply_npc_spawn_effects(actor);
                 stand_attached_character(actor);
                 npc_aggro_.forget(actor);
                 if (auto* npc = npc_combat().mutable_find(actor)) {
                     respawn_at_home(*npc);   // npc_movement.inl
+                    // After respawn_at_home, which counts this spawn: the spawn grants' draws are seeded by that
+                    // count, and rolled before it they repeat the previous life's (the population redraw counts
+                    // first too, monster_population.cpp).
+                    apply_npc_spawn_effects(actor);
                     // An untouchable actor only ever goes down to a harvest
                     // (npc_combat.h's own `kill`), whose own carcass IC this
                     // respawn leaves locked -- dropping every connection's
@@ -10525,16 +10530,13 @@ void GameServer::settle_unstuck(ClientState& cs, const sockaddr_in& addr, const 
     const auto state = character_states_.snapshot(client_key);
     if (!state || state->dead) return;
     spdlog::info("[Combat] {}'s General_Unstuck lands; entering normal death and respawn flow", state->identity.name);
-    // Read before the health goes to nothing and the fight is forgotten below: a character in a fight, or holding Corruption, is not stuck but leaving a cost behind.
-    const bool free_of_cost = aoc::players::unstuck_death_costs_nothing(player_in_combat(client_key), pvp_flags_.held(state->identity.id).corruption > 0.0f);
     character_states_.set_current(state->identity.id, aoc::world::Vital::Health, 0.0f);
     if (telemetry_.on(aoc::telemetry::Family::Combat)) telemetry_death(client_key, aoc::telemetry::DeathCause::Unstuck, {});
     npc_aggro_.forget_player(client_key);
     character_states_.set_in_combat(state->identity.id, false);
-    // General_Unstuck is the player's own way out of a stuck place, not a killing: from one who is neither in combat nor corrupted its death takes nothing of the bags and
-    // lays no pile; from one who is, the death pays like a real one (docs/player-death-ashes.md, "Deaths that cost nothing"). Told now that the health is at nothing, so the
-    // death has its died_at, and before the first ask for the ashes.
-    if (free_of_cost) exempt_death_from_ashes(client_key);
+    // General_Unstuck drops 100% of crafting materials into the ash pile (0% destroyed, 0% kept) and applies normal death
+    // Glint loss (R3) and corrupted drops (R5), so players cannot use Unstuck to fast-travel materials safely (docs/player-death-ashes.md).
+    mark_unstuck_death_for_ashes(client_key);
     settle_player_death(cs, addr, client_key);
 }
 
@@ -10686,8 +10688,14 @@ void GameServer::settle_player_death(ClientState& cs, const sockaddr_in& addr, c
     // And its air: a corpse holds no breath, and General_Drowning, a granted passive, would outlive the death (EffectHolder::reap) and tick on it.
     if (state->dead) clear_breath(cs, client_key);
     const auto now = std::chrono::steady_clock::now();
+    // A test bot (`ClientState::bot`, net/test_player.h) has no pawn of its own and never will: `TestPlayerRelay::login`
+    // streams nothing to it, so its character replication is never ready. Its death and revive are the server's alone --
+    // the reset, the cancelled use, the "has died" line -- and the steps that would tell its own client are settled
+    // without a send (docs/open-defects.md, "A player killed by another player does not fall", gap 3). The players who
+    // watch it are told by its upkeep (`show_death_to_viewers`, RemotePlayers' vitals), not here.
+    const bool pawnless = cs.bot;
     const auto pass = cs.player_death.plan(state->dead, state->died_at, now,
-                                           cs.character_replication.ready(), config_.player_revive_seconds,
+                                           cs.character_replication.ready() || pawnless, config_.player_revive_seconds,
                                            cs.active_mount.has_value(),
                                            cs.respawn.holds_timer(state->dead, state->died_at, now));
 
@@ -10729,19 +10737,19 @@ void GameServer::settle_player_death(ClientState& cs, const sockaddr_in& addr, c
         // move it was sent.
         if (cs.position_current) {
             const auto& at = *cs.position_current;
-            if (!send_pawn_rpc(cs, addr, client_key, kClientSetLastDeathLocation,
-                               emit::LastDeathLocationCodec::parameters(at[0], at[1], at[2])))
+            if (!pawnless && !send_pawn_rpc(cs, addr, client_key, kClientSetLastDeathLocation,
+                                            emit::LastDeathLocationCodec::parameters(at[0], at[1], at[2])))
                 spdlog::warn("[Combat] {}'s last death location could not be sent", state->identity.name);
         }
         break;
     case Action::SendDead:
-        if (!send_pawn_blocks(cs, addr, client_key, emit::CombatInfoCodec::player_is_dead(combat_info, true))
+        if (!pawnless && !send_pawn_blocks(cs, addr, client_key, emit::CombatInfoCodec::player_is_dead(combat_info, true))
             && !cs.closed_by_client) {
             spdlog::warn("[Combat] The death of {} could not be sent; trying again", state->identity.name);
             return;
         }
         cs.player_death.done(Step::Die);
-        drop_buff_icons_on_death(cs, addr, client_key);
+        drop_buff_icons_on_death(cs, addr, client_key);   // a bot's too: its crowd-control clear reaches the viewers
         break;
     case Action::ResetForDeath:
         if (const auto whole = character_states_.snapshot(client_key)) reset_resources(*whole, LifeMoment::Death);
@@ -10753,14 +10761,14 @@ void GameServer::settle_player_death(ClientState& cs, const sockaddr_in& addr, c
         // Without the refill on its way the flag would come off a
         // character still standing at zero on the client, which reads as
         // dead to every alive() check there is.
-        if (!replicate_character_state(cs, addr, client_key)) {
+        if (!pawnless && !replicate_character_state(cs, addr, client_key)) {
             spdlog::warn("[Combat] The refilled pools of {} could not be sent; the revive waits for them",
                          state->identity.name);
             return;
         }
         break;
     case Action::SendAlive:
-        if (!send_pawn_blocks(cs, addr, client_key, emit::CombatInfoCodec::player_is_dead(combat_info, false))) {
+        if (!pawnless && !send_pawn_blocks(cs, addr, client_key, emit::CombatInfoCodec::player_is_dead(combat_info, false))) {
             spdlog::warn("[Combat] The revive of {} could not be sent; trying again", state->identity.name);
             return;
         }
@@ -10874,6 +10882,15 @@ void GameServer::exempt_death_from_ashes(const std::string& client_key) {
         return;
     }
     player_ashes_.exempt(state->identity.id, state->identity.name, state->died_at);
+}
+
+void GameServer::mark_unstuck_death_for_ashes(const std::string& client_key) {
+    const auto state = character_states_.snapshot(client_key);
+    if (!state || !state->dead) {
+        spdlog::warn("[Ashes] {} is not dead after General_Unstuck; skipping drop-all material mark", state ? state->identity.name : client_key);
+        return;
+    }
+    player_ashes_.mark_drop_all_materials(state->identity.id, state->identity.name, state->died_at);
 }
 
 // ---- The sink of PlayerAshes (features/players/net/player_ashes.h) ----

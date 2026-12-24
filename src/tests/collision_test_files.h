@@ -5,6 +5,7 @@
 // test_structure_collision, test_creature_ground and test_line_of_sight.
 #include "world/structure_collision.h"
 #include "world/terrain_heights.h"
+#include "world/terrain_holes.h"
 
 #include <algorithm>
 #include <array>
@@ -195,6 +196,50 @@ inline void write_terrain(const std::filesystem::path& file, const std::array<do
     put<int32_t>(out, 0);
     for (const double h : heights_cm)
         put<uint16_t>(out, static_cast<uint16_t>(std::lround(32768.0 + h / 100.0 * 128.0)));
+}
+
+/// A TerrainHoles file (AOCHOLE1) over the 1000-quad landscape `write_terrain` writes (origin -50000, -50000; scale 100): the quads
+/// [qx0, qx1] x [qy0, qy1] are visibility holes. (x [-9000, -6000], y [-1000, 1000] is qx 410..440, qy 490..510.)
+inline void write_holes(const std::filesystem::path& file, int qx0, int qx1, int qy0, int qy1) {
+    const uint32_t ver = 1, quads = 1000, side = 1001, count = 1;
+    const double origin[3] = {-50000.0, -50000.0, 0.0}, scale[3] = {100.0, 100.0, 100.0};
+    const int32_t base[2] = {0, 0};
+    std::vector<uint8_t> bits((static_cast<size_t>(side) * side + 7) / 8, 0);
+    for (int y = qy0; y <= qy1; ++y)
+        for (int x = qx0; x <= qx1; ++x) {
+            const size_t k = static_cast<size_t>(y) * side + static_cast<size_t>(x);
+            bits[k >> 3] |= static_cast<uint8_t>(1u << (k & 7));
+        }
+    std::ofstream out(file, std::ios::binary);
+    out.write(aoc::world::TerrainHoles::kMagic, 8);
+    out.write(reinterpret_cast<const char*>(&ver), 4);
+    out.write(reinterpret_cast<const char*>(origin), sizeof origin);
+    out.write(reinterpret_cast<const char*>(scale), sizeof scale);
+    out.write(reinterpret_cast<const char*>(&quads), 4);
+    out.write(reinterpret_cast<const char*>(&side), 4);
+    out.write(reinterpret_cast<const char*>(&count), 4);
+    out.write(reinterpret_cast<const char*>(base), sizeof base);
+    out.write(reinterpret_cast<const char*>(bits.data()), static_cast<std::streamsize>(bits.size()));
+}
+
+/// An AOCSLND1 secondary cave landscape: one flat component of `quads` x `quads` quads (scale 100), no holes, its corner at
+/// (x, y), flat at z.
+inline void write_secondary_landscape(const std::filesystem::path& file, double x, double y, double z, uint32_t quads) {
+    const uint32_t ver = 1, count = 1, samples = quads + 1;
+    const double origin[3] = {x, y, z}, scale[3] = {100.0, 100.0, 100.0}, yaw = 0.0;
+    const uint8_t has_holes = 0;
+    std::ofstream out(file, std::ios::binary);
+    out.write("AOCSLND1", 8);
+    out.write(reinterpret_cast<const char*>(&ver), 4);
+    out.write(reinterpret_cast<const char*>(&count), 4);
+    out.write(reinterpret_cast<const char*>(origin), sizeof origin);
+    out.write(reinterpret_cast<const char*>(scale), sizeof scale);
+    out.write(reinterpret_cast<const char*>(&yaw), sizeof yaw);
+    out.write(reinterpret_cast<const char*>(&quads), 4);
+    out.write(reinterpret_cast<const char*>(&samples), 4);
+    out.write(reinterpret_cast<const char*>(&has_holes), 1);
+    const std::vector<uint16_t> heights(static_cast<size_t>(samples) * samples, 32768);
+    out.write(reinterpret_cast<const char*>(heights.data()), static_cast<std::streamsize>(heights.size() * 2));
 }
 
 // A prism along y over [-300, 300] under a top profile of (x, z) points left

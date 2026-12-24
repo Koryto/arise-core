@@ -102,7 +102,7 @@ class ProcessingJobStore {
 public:
     /// The encoding `state` is stored in (migration 18, `processing_jobs.format`): 1 = CraftItemStateCodec::write_state
     /// with the rolls always written, its start_time in Unix seconds; 2 = the same, its start_time Unix seconds less
-    /// kFixedEpoch; 3 = the same, its start_time in Unix seconds again (migration 232 moved every stored time
+    /// kFixedEpoch; 3 = the same, its start_time in Unix seconds again (migration 233 moved every stored time
     /// to Unix, `effective_start` included). load reads all three and writes a format 1 or 2 row back as 3. Bump it with
     /// a codec change that old rows do not survive.
     /// A state of format 2 or later may be followed, from its next whole byte, by the job's base output (`encode_state`):
@@ -111,8 +111,11 @@ public:
     static constexpr int kStateFormat = 3;
     static constexpr int kFixedEpochStateFormat = 2;
     static constexpr int kUnixStateFormat = 1;
-    /// What format 2 subtracted from Unix time: the synchronized clock's fixed epoch before migration 232.
-    static constexpr int64_t kFixedEpoch = 1'781'000'000;
+    /// What format 2 subtracted from Unix time: the synchronized clock's fixed epoch between migrations 232 and 233.
+    static constexpr int64_t kFixedEpoch = 1'788'200'000;
+    /// How far migration 232 had moved that epoch: a format-2 state written before it is on kFixedEpoch less this, since
+    /// 232 shifted the `effective_start` column but cannot reach the queue time packed into the bytea (#2097).
+    static constexpr double kReepoch232Shift = 7'200'000.0;
     /// The tag byte that opens the base output after the state: then the item (u64) and the quality (u32), little-endian.
     static constexpr uint8_t kBaseTag = 1;
 
@@ -122,6 +125,12 @@ public:
     /// The inverse. Bytes after the state that are not a base output are left unread, as a server before it leaves the
     /// base output. Throws on text that is not a bytea or a state that does not decode.
     static std::pair<aoc::protocol::emit::CraftItemState, std::optional<ProcessingJobBase>> decode_state(const std::string& text);
+
+    /// A format-2 state's queue time in Unix seconds, `effective_start` being the row's column (Unix since migration 233).
+    /// effective_start is max(queue time, the previous job's end), so the queue time is never later than it, except by
+    /// up to a duration that `!finishjobs` (effective_start moved back by the duration) leaves. One that would come out
+    /// more than half of 232's shift past effective_start is therefore from before 232. 0 (unset) stays 0.
+    static double unix_queue_time(double queue_time, double effective_start);
 
     explicit ProcessingJobStore(Database& database) : database_(database) {}
 

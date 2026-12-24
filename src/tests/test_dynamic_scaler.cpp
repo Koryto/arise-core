@@ -15,9 +15,36 @@
 #include <string>
 #include <vector>
 
+#ifndef AOC_TEST_OVERLAY_DIRS
+#define AOC_TEST_OVERLAY_DIRS ""
+#endif
+
 namespace {
 
 using namespace aoc::live_rates;
+
+struct ResolvedConfig {
+    std::filesystem::path path;
+    bool from_overlay = false;
+};
+
+ResolvedConfig resolve_test_config(const char* filename) {
+    std::vector<std::filesystem::path> overlays;
+    const std::string raw = AOC_TEST_OVERLAY_DIRS;
+    size_t pos = 0;
+    while (pos <= raw.size()) {
+        const size_t sep = raw.find('|', pos);
+        const std::string part = raw.substr(pos, sep == std::string::npos ? sep : sep - pos);
+        if (!part.empty()) overlays.emplace_back(part);
+        if (sep == std::string::npos) break;
+        pos = sep + 1;
+    }
+    for (auto it = overlays.rbegin(); it != overlays.rend(); ++it) {
+        const auto candidate = *it / filename;
+        if (std::filesystem::is_regular_file(candidate)) return {candidate, true};
+    }
+    return {std::filesystem::path(AOC_REPO_ROOT) / "config" / filename, false};
+}
 
 void check(bool condition, const std::string& message) {
     if (!condition) {
@@ -65,13 +92,18 @@ void test_ema_and_fast_monotonicity() {
     check(near(after_one_tau, expected, 1e-6), "EMA step at dt=tau matches 1 - 1/e");
     check(near(step_ema(100.0, 200.0, 0.0, 1200.0), 100.0), "EMA step at dt=0 holds");
 
-    // Load real config/dynamic-tuning.json and verify fast curves stay <= 1.0 everywhere.
-    const std::filesystem::path cfg_path = std::filesystem::path(AOC_REPO_ROOT) / "config" / "dynamic-tuning.json";
+    // Load config/dynamic-tuning.json (via configured test overlays when present) and verify fast curves stay <= 1.0.
+    const auto resolved = resolve_test_config("dynamic-tuning.json");
     std::vector<std::string> warnings;
     bool missing = false;
-    const auto cfg = DynamicTuningConfig::load(cfg_path, &warnings, &missing);
+    const auto cfg = DynamicTuningConfig::load(resolved.path, &warnings, &missing);
     check(!missing, "config/dynamic-tuning.json exists");
     check(warnings.empty(), "config/dynamic-tuning.json parses with zero warnings");
+    if (!resolved.from_overlay) {
+        check(!cfg.enabled, "standalone core config/dynamic-tuning.json ships disabled");
+        std::puts("  [ok] EMA and standalone config/dynamic-tuning.json stub");
+        return;
+    }
     check(cfg.enabled && cfg.mode == DynamicMode::Active, "config/dynamic-tuning.json ships active");
 
     for (const auto& key : {"harvest_respawn", "gather_spacing"}) {
@@ -147,8 +179,15 @@ void test_ema_and_fast_monotonicity() {
 }
 
 void test_closed_loop_guard() {
-    const std::filesystem::path cfg_path = std::filesystem::path(AOC_REPO_ROOT) / "config" / "dynamic-tuning.json";
-    const auto cfg = DynamicTuningConfig::load(cfg_path);
+    const auto resolved = resolve_test_config("dynamic-tuning.json");
+    auto cfg = DynamicTuningConfig::load(resolved.path);
+    if (!resolved.from_overlay) {
+        cfg.enabled = true;
+        cfg.mode = DynamicMode::Active;
+        cfg.slow_curves["loot_glint"] = {{150.0, 1.0}};
+        cfg.slow_curves["turn_in_saturation"] = {{150.0, 1.15}};
+        cfg.econ_guard.enabled = true;
+    }
     DynamicScaler scaler;
     scaler.configure(cfg);
     scaler.set_n_econ(150.0);
@@ -311,12 +350,21 @@ void test_combat_invariance_and_composition() {
 }
 
 void test_balance_config_file() {
-    const std::filesystem::path cfg_path = std::filesystem::path(AOC_REPO_ROOT) / "config" / "balance.json";
+    const auto resolved = resolve_test_config("balance.json");
     std::vector<std::string> warnings;
     bool missing = false;
-    const auto cfg = aoc::balance::BalanceConfig::load(cfg_path, &warnings, &missing);
+    const auto cfg = aoc::balance::BalanceConfig::load(resolved.path, &warnings, &missing);
     check(!missing, "config/balance.json exists");
     check(warnings.empty(), "config/balance.json parses with zero warnings");
+    if (!resolved.from_overlay) {
+        check(!cfg.enabled, "standalone core config/balance.json ships disabled");
+        aoc::balance::apply(cfg);
+        check(!aoc::balance::enabled() && near(aoc::balance::combat_factor(aoc::balance::CombatRate::PlayerDamagePve), 1.0),
+              "standalone core balance stub keeps retail 1.0");
+        aoc::balance::reset();
+        std::puts("  [ok] standalone core config/balance.json stub");
+        return;
+    }
     check(cfg.enabled, "config/balance.json ships enabled");
     check(near(cfg.player_damage_pve, 1.15), "player_damage_pve == 1.15");
     check(near(cfg.player_damage_pvp, 1.15), "player_damage_pvp == 1.15");
@@ -350,7 +398,12 @@ void test_balance_config_file() {
 }
 
 void test_runtime_overrides_and_persistence() {
-    const auto bal_cfg = aoc::balance::BalanceConfig::load(std::filesystem::path(AOC_REPO_ROOT) / "config" / "balance.json");
+    const auto resolved = resolve_test_config("balance.json");
+    auto bal_cfg = aoc::balance::BalanceConfig::load(resolved.path);
+    if (!resolved.from_overlay) {
+        bal_cfg.enabled = true;
+        bal_cfg.player_damage_pve = 1.15;
+    }
     aoc::balance::apply(bal_cfg);
     check(aoc::balance::enabled() && near(aoc::balance::combat_factor(aoc::balance::CombatRate::PlayerDamagePve), 1.15),
           "balance starts active from config");

@@ -7,7 +7,7 @@
 // when its end has passed, however long the player was away (retail claimed
 // one 14.3 days after its end).
 //
-// StartTime is Unix seconds (world/game_clock.h; migration 232), kept to the
+// StartTime is Unix seconds (world/game_clock.h; migration 233), kept to the
 // last bit a double holds;
 // the 943's selections, what was taken, and the rolls are JSON
 // (world/processing_jobs.h writes and reads them).

@@ -298,6 +298,16 @@ protocol::emit::HitInstance npc_on_npc_hit(uint64_t instance, uint64_t hit_recor
                                            uint64_t damage_record, double computed, double taken,
                                            std::optional<std::array<double, 3>> normal = std::nullopt);
 
+/// One landing that strikes a rider and their mount: one confirmation, two
+/// targets, the nearer one first (retail packets 6422 and 6845 of
+/// aoc_tank_ability_rotation_20260203_165606). `primary` already carries one
+/// actor the way `confirm_npc_hit` builds it. `second` is the other, with its
+/// own location, normal and stat mod. `from_*` is the creature. A miss on
+/// either side is not attached: the confirmation stays the one `primary`
+/// already is. A tie keeps `primary` first.
+protocol::emit::HitInstance npc_area_hit(protocol::emit::HitInstance primary, protocol::emit::HitTarget second,
+                                         double from_x, double from_y, double from_z);
+
 /// The unit vector from (x, y, z) to (to_x, to_y, to_z); nothing for two
 /// points on top of each other.
 std::optional<std::array<double, 3>> impact_normal(double x, double y, double z, double to_x, double to_y,

@@ -39,11 +39,13 @@
 // The landscape: the segment is sampled every `terrain_step_cm`; a sample is
 // above the surface where its z is at or over the ground there, under it
 // where it is more than `terrain_tolerance_cm` below, and neither in between.
-// A change from one side to the other is blocked; samples with no ground are
-// skipped; and a segment both of whose ends are under the surface is never
-// blocked by it -- a cave the heights file draws its landscape over (Kraken's
-// Belly, 30 m down: cave to cave 1,639 of 1,639 pairs visible, cave to the
-// surface over it 0 of 61; round 2's bench over the deployed files).
+// Samples with no ground or neither side are skipped. Painted visibility holes
+// split the segment into uninterrupted intact runs; sides never carry across a
+// hole. A side change blocks unless that run's first and last classified samples
+// are both under the surface -- a cave the heights file draws its landscape over
+// (Kraken's Belly, 30 m down: cave to cave 1,639 of 1,639 pairs visible, cave to
+// the surface over it 0 of 61; round 2's bench over the deployed files). A hole
+// or a later both-under run never clears an earlier nonexempt obstruction.
 //
 // With neither file, everything is visible, as before. Pure: the server asks
 // it (net/game_server/npc_sight.inl) and test_line_of_sight runs it on files

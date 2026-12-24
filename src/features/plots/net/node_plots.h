@@ -26,6 +26,7 @@
 #include "world/city_node_catalog.h"
 #include "features/nodes/data/node_inventory.h"
 #include "features/nodes/data/node_layout_catalog.h"
+#include "features/nodes/data/settlement_boons.h"
 #include "features/plots/data/node_plot_state.h"
 #include "storage/postgres/money_tag.h"
 
@@ -90,6 +91,16 @@ public:
     using AddStockFn = std::function<std::map<int64_t, aoc::world::NodeStockAdded>(int64_t node, const std::map<int64_t, int32_t>& gifts,
                                                                                  int32_t cap)>;
     void set_stock_add(AddStockFn add) { add_stock_ = std::move(add); }
+
+    /// What 749 checks a rank's node skill-point cost against (docs/settlement-building-boons.md "Node points of a rank"):
+    /// `mods` gives a rank's cost (`rank_cost`) and the points the standing buildings grant, `plots(node)` is the node's plots
+    /// as the boons read them (GameServer::settlement_plots). Both outlive this object. Set once, at start-up; without it (the
+    /// replay and relay modes, a server whose design/building-node-mods.json did not load) no rank is refused for want of points.
+    using SettlementPlotsFn = std::function<std::vector<aoc::world::SettlementPlot>(int64_t node)>;
+    void set_node_points(const aoc::world::BuildingNodeModCatalog& mods, SettlementPlotsFn plots) {
+        node_point_mods_ = &mods;
+        settlement_plots_ = std::move(plots);
+    }
 
     /// A `load` or `load_inventories` that throws leaves every plot/inventory
     /// at its design default (`current_state`'s own no-row fallback, an
@@ -326,6 +337,10 @@ private:
     const aoc::world::NodeLayoutCatalog::ResourceCost* crate_cost(const aoc::world::NodePlotState& state,
                                                                   bool expansion) const;
     aoc::world::PlotRuntimeState runtime_state_of(const aoc::world::NodePlotState& state) const;
+    /// 749's node-point check: the refusal text when `rank` costs more of some node point type than `node` has free (granted
+    /// by its standing buildings minus the cost of every rank bought on `plots_here`, ranks still being built included),
+    /// empty when it fits or no check is set (`set_node_points`).
+    std::string node_points_shortfall(int64_t node, const std::vector<int64_t>& plots_here, int64_t rank) const;
     Outcome notified(Outcome outcome, int64_t node) const;
 
     Outcome purchase_building(const aoc::protocol::emit::PurchaseServiceBuilding& rpc, int64_t mayor_node,
@@ -341,6 +356,8 @@ private:
     std::map<std::pair<int64_t, int64_t>, aoc::world::NodePlotState> stored_;
     std::map<int64_t, aoc::world::NodeInventory> inventories_;
     std::map<int64_t, uint64_t> copper_writes_;  // copper_generation
+    const aoc::world::BuildingNodeModCatalog* node_point_mods_ = nullptr;  // set_node_points
+    SettlementPlotsFn settlement_plots_;
     SaveFn save_;
     SaveInventoryFn save_inventory_;
     PairedSaveFn paired_save_;

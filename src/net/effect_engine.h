@@ -1618,6 +1618,14 @@ public:
     std::optional<aoc::world::StatusEffect> standing_effect(uint64_t actor, uint64_t effect_id,
                                                             Clock::time_point now = aoc::world::EffectClock::now()) const;
 
+    /// The effect of that record standing on the actor that `instigator` put on -- the entry `release` would take off
+    /// for the same key -- and not another caster's copy of the same record (`standing_effect` answers for whoever's
+    /// comes first). A granted, removed or expired entry does not count, as in `release`. A mark a caster's second
+    /// press acts on is theirs only (`GameServer::dimensional_bolt_recast`).
+    std::optional<aoc::world::StatusEffect> standing_effect_from(
+        uint64_t actor, uint64_t effect_id, const std::string& instigator,
+        Clock::time_point now = aoc::world::EffectClock::now()) const;
+
     /// Whether a requirement lets something through. An empty one always
     /// does; one that cannot be evaluated never does. `entry` as `number_of`
     /// takes it: the standing entry the requirement is about, when it is

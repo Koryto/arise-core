@@ -1,8 +1,5 @@
-// Mend's homing projectiles need UPrimitiveComponent targets, including
-// when they return to the caster. wire fixture cb283618 mend.pcap f1168 names
-// target1699270/70/4169808564 beside instigator1699246/70/4169808564.
-// The current SDK declares UAbilityInst::Targets as primitive components
-// (client type layout); a bare pawn is not a replacement.
+// Homing projectiles require UPrimitiveComponent targets (including when returning
+// to the caster); a bare pawn actor is not a valid replacement.
 #include "features/combat/net/cast_target_capsules.h"
 
 #include "protocol/emit/intrepid_netguid.h"
@@ -66,7 +63,7 @@ void check_export(const emit::BunchWriter& bytes, const emit::ObjectReference& c
     assert(u(32) == 1);
     assert(same(ref(), capsule));
     // Existing PlayerBody::build_open -> NpcEmitter::build_class_payload
-    // named component shape, npc_emitter.cpp:589-598. No guessed checksum.
+    // named component shape, npc_emitter.cpp:565. No guessed checksum.
     assert(u(8) == 0x03);  // HasPath | NoLoad.
     assert(same(ref(), pawn));
     assert(u(8) == 0x06);  // Bare actor outer, no path/checksum bytes follow.

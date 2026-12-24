@@ -2071,10 +2071,10 @@ float pay_guard_stamina(ClientState& client, const std::string& key,
 /// A fall the character's own moves ended on a floor (`feed_fall`, game_server_receive.inl), priced by
 /// GameStatProfile's FallDamageFormula on the character's own sheet (world/fall_damage.h, docs/fall-damage.md) and
 /// taken off health the way retail's ApplyFallDamage hands it to TakeDamage: a positive price only, a shield first
-/// and an unkillable effect's floor held, as every road down this server takes (`health_floor`). No hit is
-/// confirmed and no reaction fires: retail's path has no hit record. Nothing for a corpse, a character shown dead,
-/// or one `!god` keeps invulnerable (retail's fall tick drops an invulnerable character's fall). A death is settled
-/// on the next keepalive (`settle_player_death`), as on every road to zero.
+/// and an unkillable effect's floor held, as every road down this server takes (`health_floor`). It is confirmed
+/// to its player as the hit TakeDamage lands (`players::fall_hit`); no reaction fires. Nothing for a corpse, a body
+/// shown dead, or one `!god` keeps invulnerable (retail's fall tick drops an invulnerable character's fall). A death
+/// is settled on the next keepalive (`settle_player_death`), as on every road to zero.
 void land_fall(ClientState& client, const std::string& key, const aoc::players::FallLanding& landing);
 /// A damaging blow from another player on `victim_key`: both players' PvP combat clock (`ClientState::pvp_combat`)
 /// restarts, so regeneration reads them as in combat for retail's InCombatTimer after it.
@@ -2135,7 +2135,9 @@ static aoc::protocol::emit::FIntrepidNetworkGUID player_guid(uint64_t object_id)
 // widget is populated from the `FHitInst` the controller zero-fills before
 // handing it over. Retail sends it zero times across twelve captures for
 // the same reason. The codec for it stays under protocol/emit with its own
-// test; nothing calls it.
+// test; no hit calls it. Only `land_fall` does, beside the fall's own hit
+// confirmation, because retail's ApplyFallDamage sends it for a fall
+// (docs/fall-damage.md A4); it draws nothing there either.
 /// `flags` are the target's EHitFlag bits (`HitConfirmationCodec`, kHit*):
 /// Lethal on the blow that kills, which retail sets on the player's own
 /// killing blow (pcaps/mage_combat_ability_rotation.zip, the prismatic

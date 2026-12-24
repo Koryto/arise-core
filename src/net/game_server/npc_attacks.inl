@@ -1270,6 +1270,18 @@ void confirm_npc_hit(ClientState& cs, const sockaddr_in& addr, const std::string
                      const aoc::world::NpcCombatant& npc, const aoc::abilities::NpcSwing& swing,
                      const aoc::abilities::NpcSwingLanding& landing, const aoc::abilities::NpcHitRoll& roll,
                      bool lethal, double computed, double taken, bool guarded);
+/// A volume landing that will strike both a rider and their mount holds the
+/// rider's confirmation (`confirm_npc_hit`) and the mount's target
+/// (`land_npc_attack_on_mount`) and sends one two-target confirmation
+/// (`flush_area_pair`). `keys` are the actors the volume reaches. Who is
+/// paired and what a flush sends is `abilities::MountAreaPairs`'s; these two
+/// only tell it who is riding and send what it hands back.
+void arm_area_pair(const std::vector<std::string>& keys);
+void flush_area_pair(const aoc::world::NpcCombatant& npc);
+void send_npc_confirmations(ClientState& cs, const sockaddr_in& addr, const std::string& client_key,
+                            const aoc::world::NpcCombatant& npc,
+                            std::vector<aoc::protocol::emit::HitInstance> hits);
+aoc::abilities::MountAreaPairs area_pairs_{};
 /// The records a blow Guard blocked names, resolved by name once
 /// (`abilities::guard_block_records`). One the catalog does not have is
 /// said once and left out: without `bLock` the blow still goes as

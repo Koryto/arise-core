@@ -9,7 +9,7 @@
 //
 // The objectives and the rolled reward are jsonb in the state module's own
 // shape (story_objectives_json, story_reward_json); the GUIDs are FGuids as
-// 32 hex digits; the times Unix seconds (world/game_clock.h; migration 232).
+// 32 hex digits; the times Unix seconds (world/game_clock.h; migration 233).
 #include "storage/postgres/connection.h"
 #include "world/game_clock.h"
 #include "world/story_quest_state.h"

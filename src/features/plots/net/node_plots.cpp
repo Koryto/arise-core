@@ -346,6 +346,29 @@ NodePlots::Outcome NodePlots::purchase_building(const PurchaseServiceBuilding& r
     return {true, text};
 }
 
+// A rank's node skill-point cost (FSkillRankRecordBase.SkillCost.SkillPointCosts) against the node's free points. The client's
+// own Upgrade button does the same sum: the summary carries the GRANTED points and the client subtracts the cost of every rank
+// it shows bought (docs/settlement-building-boons.md). A node already over-spent -- ranks bought before this check, or points
+// lost when a Trade Bureau was demolished -- keeps them: only a rank that does not fit the free points is refused.
+std::string NodePlots::node_points_shortfall(int64_t node, const std::vector<int64_t>& plots_here, int64_t rank) const {
+    if (!node_point_mods_ || !settlement_plots_) return {};
+    const auto& wanted = node_point_mods_->rank_cost(static_cast<uint64_t>(rank));
+    if (wanted.empty()) return {};
+    std::map<uint64_t, int64_t> free_points;
+    for (const auto& granted : aoc::world::settlement_skill_points(*node_point_mods_, settlement_plots_(node)))
+        free_points[granted.type] += granted.quantity;
+    for (const auto plot : plots_here)
+        for (const auto bought : current_state(node, plot).purchased)
+            for (const auto& spent : node_point_mods_->rank_cost(static_cast<uint64_t>(bought))) free_points[spent.type] -= spent.quantity;
+    for (const auto& cost : wanted) {
+        const auto have = free_points[cost.type];
+        if (cost.quantity > have)
+            return fmt::format("needs {} {} node point(s), node has {}", cost.quantity,
+                               cost.type_name.empty() ? fmt::format("{:#x}", cost.type) : cost.type_name, have);
+    }
+    return {};
+}
+
 // 749, ServerPurchaseExpansion (protocol notes, "Three
 // confirmed transitions", mayor3): a rank purchased into PlayerContribution.
 NodePlots::Outcome NodePlots::purchase_expansion(const PurchaseExpansion& rpc, int64_t mayor_node, uint8_t mayor_level,
@@ -371,6 +394,9 @@ NodePlots::Outcome NodePlots::purchase_expansion(const PurchaseExpansion& rpc, i
         return refuse(fmt::format("749: rank {:#x} is not in plot {:#x}'s building's expansion tree", rpc.rank, rpc.plot));
     if (std::find(current.purchased.begin(), current.purchased.end(), rpc.rank) != current.purchased.end())
         return refuse(fmt::format("749: rank {:#x} is already purchased", rpc.rank));
+
+    if (const auto shortfall = node_points_shortfall(mayor_node, plots_here, rpc.rank); !shortfall.empty())
+        return refuse(fmt::format("749: rank {:#x} {}", rpc.rank, shortfall));
 
     const auto* rank_info = skills_.rank_by_id(rpc.rank);
     const int64_t expansion_guid = rank_info ? rank_info->expansion : 0;

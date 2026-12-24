@@ -10,7 +10,9 @@
 // Skipped without AOC_DATABASE_URL, like every Postgres test; runs in a database of its own (pg_test_schema.h).
 #include "tests/pg_test_schema.h"
 #include "features/caravans/storage/stabled_vehicle_store.h"   // VehicleWriteRefused: the refusal replace_container throws
+#include "features/warehouse/data/warehouse_catalog.h"
 #include "features/warehouse/storage/warehouse_store.h"
+#include "protocol/emit/wallet_codec.h"
 #include "storage/postgres/inventory_repository.h"
 #include "storage/postgres/schema.h"
 
@@ -177,7 +179,7 @@ int main() {
         std::cout << "  [ok] a move or a swap between two containers is written in two phases (delete all, insert all); a duplicate instance rolls it back\n";
     }
 
-    // The reviewer review CR4b, finding E: a container is replaced from a snapshot only if its rows are STILL that snapshot, read again in the transaction by the statement that deletes them. A move between a tab and a
+    // The Codex review CR4b, finding E: a container is replaced from a snapshot only if its rows are STILL that snapshot, read again in the transaction by the statement that deletes them. A move between a tab and a
     // stabled vehicle runs no inventory save whose revision could refuse it, and another server process that serves the same character's tab can change it between the caller's read and its write: replacing the whole
     // container from the old snapshot then erases what that process put there. Anna's crate tab holds one crate (slot 19).
     {
@@ -330,7 +332,7 @@ int main() {
         std::cout << "  [ok] specialize: stored per character, node and tab; a repeat overwrites; a tab holding an item is refused with nothing written\n";
     }
 
-    // Migration 201 (#1638): the item chunks of every node become ONE item storage at node 0, and no item is lost. A database at 200 holds anna's chunks at
+    // Migration 201: the item chunks of every node become ONE item storage at node 0, and no item is lost. A database at 200 holds anna's chunks at
     // Winstead (all 40 _Default slots), at Kal Torhum (_Default 0, 1 and 39, Level3_General 0) and under an estate (20 more _Default rows, written by the freehold's
     // old `own` mode), her Level3_General bought at two nodes and Level4_General at one, and a material tab and its unlock at Kal Torhum.
     {
@@ -400,6 +402,126 @@ int main() {
         assert(after.containers.at(kDefault).size() == 49 && after.containers.at(kDefault).at(48).id == id('s', 5));
         assert(old.session().exec("select count(*) from item.warehouse_items where character_id = 'anna' and node_id <> 0").integer(0, 0) == 1);
         std::cout << "  [ok] migration 201: every node's item chunks and chunk unlocks become one item storage at node 0, every item kept (overflow past _Default's 40 slots); a late row is taken in on the next read\n";
+    }
+
+    // Purchased storage sections consolidation: what migration 201 takes from a character who kept full item storage at three nodes
+    // and bought the same chunk at two of them. This pins what the merge does today (it passes on develop); it changes and compensates nothing. A database at
+    // 200 holds perun's chunks at Joeva (_Default full, Level3_General and Level3_Citizen bought and full), Halcyon (_Default 5 items, Level5_General bought,
+    // 3 items) and Miraleth (_Default full, Level3_General bought AGAIN and Level4_General, both full). Costs are design/warehouses.json item_chunks (Gold): Level3_Citizen 1, Level3_General 5, Level4_General 10, Level5_General 15.
+    {
+        // Verra_RVR_Joeva, _Halcyon, _Miraleth (design/warehouses.json nodes), ids ascending: the order the merge walks them.
+        constexpr uint64_t kJoeva = 0x62d025765679ULL, kHalcyon = 0x62d042a5567cULL, kMiraleth = 0x62d042ef567dULL;
+        constexpr uint64_t kDefault = 0x5429e67ef4cd0000ULL, kL3General = 0x5429e6952d770001ULL, kL3Citizen = 0x5429e6952d350000ULL,
+                           kL4General = 0x5429e6952e470005ULL, kL5General = 0x5429e6952e4b0006ULL;
+        const std::map<uint64_t, int> slots_of{{kDefault, 40}, {kL3General, 8}, {kL3Citizen, 8}, {kL4General, 8}, {kL5General, 8}};
+        const std::map<uint64_t, int> gold_of{{kL3General, 5}, {kL3Citizen, 1}, {kL4General, 10}, {kL5General, 15}};
+        const aoc::test::OwnDatabase old_schema(url, "aoc_test_warehouse_store_1971", aoc::test::OwnDatabase::Mode::Empty);
+        Database old(old_schema.url());
+        std::vector<Migration> before;
+        for (const auto& migration : migrations())
+            if (migration.version < 201) before.push_back(migration);
+        assert(apply_schema(old, before) < 201);
+        old.session().exec("insert into characters (id) values ('perun')");
+        // Instance ids: the node's letter (j, h, m), then container index * 100 + slot.
+        const auto node_letter = [](const std::string& instance) { return instance[instance.find_first_not_of('0')]; };
+        std::map<uint64_t, std::vector<uint64_t>> bought;  // node -> chunk records, in purchase order
+        int rows_in = 0;
+        const auto fill = [&](uint64_t node, char where, int index, uint64_t container, int count) {
+            for (int slot = 0; slot < count; ++slot, ++rows_in)
+                old.session().exec("insert into item.warehouse_items (character_id, node_id, container_record, slot, instance_id, item_id, variation_id, quantity)"
+                                   " values ('perun', $1::numeric, $2::numeric, $3, $4, 7, 0, 1)",
+                                   {std::to_string(node), std::to_string(container), std::to_string(slot), fmt_id(where, index * 100 + slot)});
+        };
+        const auto buy = [&](uint64_t node, uint64_t record) {
+            bought[node].push_back(record);
+            old.session().exec("insert into item.warehouse_unlocks (character_id, node_id, record, seq) values ('perun', $1::numeric, $2::numeric, $3)",
+                               {std::to_string(node), std::to_string(record), std::to_string(bought[node].size())});
+        };
+        buy(kJoeva, kL3General), buy(kJoeva, kL3Citizen), buy(kHalcyon, kL5General), buy(kMiraleth, kL3General), buy(kMiraleth, kL4General);
+        // The wallet: a Gold row (the currency every chunk is priced in, WarehouseCatalog::kGold) and a Copper row (the coin a purchase is
+        // charged in, WalletCodec::kCopper; WarehouseCatalog::kCopperPerGold is their 10000 ratio). A Copper refund would show in its row; the
+        // Gold row does not live to the end (migration 231 strips it, below), so a Gold refund is what the ledger count is for.
+        constexpr uint64_t kGold = aoc::world::WarehouseCatalog::kGold, kCopper = aoc::protocol::emit::WalletCodec::kCopper;
+        old.session().exec("insert into economy.character_currencies (character_id, currency_def, amount) values ('perun', $1, 7), ('perun', $2, 123456)",
+                           {std::to_string(kGold), std::to_string(kCopper)});
+        const auto wallet_of = [&]() {
+            std::vector<std::pair<std::string, std::string>> out;
+            const auto rows = old.session().exec("select currency_def::text, amount::text from economy.character_currencies where character_id = 'perun' order by 1");
+            for (int row = 0; row < rows.rows(); ++row) out.emplace_back(rows.text(row, 0), rows.text(row, 1));
+            return out;
+        };
+        const auto wallet_before = wallet_of();
+        assert(wallet_before.size() == 2);
+        fill(kJoeva, 'j', 0, kDefault, 40), fill(kJoeva, 'j', 1, kL3General, 8), fill(kJoeva, 'j', 2, kL3Citizen, 8);
+        fill(kHalcyon, 'h', 0, kDefault, 5), fill(kHalcyon, 'h', 1, kL5General, 3);
+        fill(kMiraleth, 'm', 0, kDefault, 40), fill(kMiraleth, 'm', 1, kL3General, 8), fill(kMiraleth, 'm', 2, kL4General, 8);
+
+        // Before 201 each node is a storage of its own: _Default's 40 free slots plus 8 per chunk bought THERE.
+        int slots_before = 0, gold_before = 0;
+        for (const uint64_t node : {kJoeva, kHalcyon, kMiraleth}) {
+            slots_before += slots_of.at(kDefault);
+            for (const auto record : bought[node]) slots_before += slots_of.at(record), gold_before += gold_of.at(record);
+        }
+        assert(slots_before == 160 && rows_in == 120 && gold_before == 36);
+        const auto rows_of = [&]() {
+            std::map<std::string, std::pair<uint64_t, int>> out;  // instance -> (container, slot), whatever its node
+            const auto rows = old.session().exec("select instance_id, container_record::text, slot from item.warehouse_items where character_id = 'perun'");
+            for (int row = 0; row < rows.rows(); ++row) out[rows.text(row, 0)] = {std::stoull(rows.text(row, 1)), static_cast<int>(rows.integer(row, 2))};
+            return out;
+        };
+        const auto before_rows = rows_of();
+        assert(static_cast<int>(before_rows.size()) == 120);
+
+        assert(apply_schema(old) >= 201);
+        WarehouseStore migrated(old);
+        const auto items = migrated.load("perun", WarehouseStore::kGlobalItems);
+        // Items: none is lost, every one is under node 0 with its instance and registry row.
+        const auto after_rows = rows_of();
+        assert(after_rows.size() == before_rows.size());
+        for (const auto& [instance, at] : before_rows) assert(after_rows.contains(instance));
+        assert(old.session().exec("select count(*) from item.warehouse_items where character_id = 'perun' and node_id <> 0").integer(0, 0) == 0);
+        assert(old.session().exec("select count(*) from item.instances i join item.warehouse_items w using (instance_id) where i.location = 'item.warehouse_items'"
+                                  " and w.character_id = 'perun'").integer(0, 0) == 120);
+        // Unlocks: the five purchases are four, the Level3_General bought at Miraleth is gone and not refunded (the function touches no wallet: the gold stays paid).
+        assert((items.unlocked == std::vector<uint64_t>{kL3General, kL3Citizen, kL5General, kL4General}));
+        assert(old.session().exec("select count(*) from item.warehouse_unlocks where character_id = 'perun'").integer(0, 0) == 4);
+        int gold_kept = 0, slots_after = slots_of.at(kDefault);
+        for (const auto record : items.unlocked) gold_kept += gold_of.at(record), slots_after += slots_of.at(record);
+        assert(slots_after == 72 && gold_before - gold_kept == gold_of.at(kL3General));
+        // ... and nothing is paid back: the Copper row holds what it held, no row is added, and no ledger line names perun. The Gold row
+        // is gone, and not by 201: apply_schema runs to the newest migration, and 231 ("strip non-base Money-tier currency rows",
+        // src/storage/postgres/schema.h) deletes every Gold and Silver row of the wallet table without touching Copper.
+        const auto wallet_after = wallet_of();
+        assert(wallet_after.size() == 1 && wallet_after.front().first == std::to_string(kCopper) && wallet_after.front().second == "123456");
+        assert(old.session().exec("select count(*) from economy.money_ledger where holder = 'perun'").integer(0, 0) == 0);
+        // Slots: 160 usable become 72. The 88 lost are two of the three nodes' _Default (2 * 40) and the second Level3_General (8).
+        // Where the 120 items lie: every bought chunk full and inside its 8 slots; _Default holds the other 88, slots 0..87 without a gap, 48 of them past slot 39.
+        int moved_from_miraleth = 0;
+        for (const auto& [record, rows] : items.containers) {
+            assert(slots_of.contains(record));
+            if (record != kDefault) assert(static_cast<int>(rows.size()) == slots_of.at(record) && rows.rbegin()->first < static_cast<uint32_t>(slots_of.at(record)));
+        }
+        const auto& def = items.containers.at(kDefault);
+        assert(def.size() == 88 && def.rbegin()->first == 87);
+        // Joeva (the lowest node id) keeps every slot. Then the merge walks a node's rows by chunk record, then slot (schema.h warehouse_merge_items' cursor), and a
+        // row whose slot is taken goes to the first free slot of _Default, then of the bought chunks in unlock order, then past _Default's last slot:
+        // Halcyon's _Default 0..4 take Level5_General 0..4 and its Level5_General 0..2 take 5..7; Miraleth's _Default 0..7 take Level4_General's 8 slots, its
+        // _Default 8..39 go to _Default 40..71, its Level3_General to 72..79 and its own Level4_General, whose slots are now taken, to 80..87.
+        for (const auto& [instance, at] : before_rows) {
+            const auto& now = after_rows.at(instance);
+            if (node_letter(instance) == 'j') assert(now == at);
+            if (node_letter(instance) == 'm') moved_from_miraleth += now != at;
+        }
+        assert(moved_from_miraleth == 56);
+        const auto& l5 = items.containers.at(kL5General);
+        for (int slot = 0; slot < 5; ++slot) assert(l5.at(slot).id == fmt_id('h', slot));
+        for (int slot = 5; slot < 8; ++slot) assert(l5.at(slot).id == fmt_id('h', 100 + slot - 5));
+        for (int slot = 0; slot < 8; ++slot) assert(items.containers.at(kL4General).at(slot).id == fmt_id('m', slot));
+        for (int slot = 40; slot < 72; ++slot) assert(def.at(slot).id == fmt_id('m', slot - 32));
+        for (int slot = 72; slot < 80; ++slot) assert(def.at(slot).id == fmt_id('m', 100 + slot - 72));
+        for (int slot = 80; slot < 88; ++slot) assert(def.at(slot).id == fmt_id('m', 200 + slot - 80));
+        std::cout << "  [ok] #1971 migration 201: 120 items kept; usable slots 160 -> 72; the Level3_General bought twice is one unlock, its 5 Gold"
+                     " not refunded (wallet and ledger untouched); Miraleth's 56 items all moved, 48 past _Default's slot 39\n";
     }
 
     database.session().exec("delete from characters where id = $1", {"anna"});
