@@ -70,20 +70,22 @@ struct DeathLossPlan {
     uint64_t glint_exact_piled = 0;                       ///< Piled Dull Glint under `glint_exact` fallback (`<= glint_piled`).
 };
 
+/// How crafting materials (R4) are split when a player dies.
+enum class MaterialDeathLoss : uint8_t {
+    Standard,  ///< R4: 25% destroyed, 25% to the ash pile, 50% kept (under 4 loses nothing).
+    DropAll,   ///< General_Unstuck anti-fast-travel policy: 0% destroyed, 100% of every material stack dropped into the ash pile, 0% kept.
+};
+
 /// The plan for a death: `corrupted_drop` is the range of entries the dying character's Corruption_Tier drops (pvp::corruption_rules::item_drop_range; max 0 is a tier that
 /// drops none), `glint_tiers` the Glint tier table (items::CreatureLootCatalog::glint_tiers), `traits` tells what each item is, `dice` draws the corrupted count and the
 /// picks (std::mt19937_64's output is the same on every compiler; `dice() % n` is the pick, so a seed gives the same plan everywhere), `glint_destroy_percent` (clamped
-/// to 0..100) is the percentage of held Glint destroyed, and `glint_drop_percent` (clamped to `0..(100 - destroy_pct)`) is the percentage dropped into the ash pile;
-/// the remainder stays in the bags. A range with max 0 draws nothing.
+/// to 0..100) is the percentage of held Glint destroyed, `glint_drop_percent` (clamped to `0..(100 - destroy_pct)`) is the percentage dropped into the ash pile
+/// (the remainder stays in the bags), and `material_loss` selects standard 25/25/50 R4 vs Unstuck's 100%-to-pile material drop. A range with max 0 draws nothing.
 /// Does not change `inventory`.
 DeathLossPlan plan_death_loss(const items::InventorySnapshot& inventory, const pvp::corruption_rules::ItemDropRange& corrupted_drop,
                               const std::vector<items::GlintTier>& glint_tiers, const DeathTraitsOf& traits, std::mt19937_64& dice,
                               uint32_t glint_destroy_percent = kDefaultGlintDestroyPercent,
-                              uint32_t glint_drop_percent = kDefaultGlintDropPercent);
-
-/// Whether the death of General_Unstuck's hit (the player's own way out of a stuck place, GameServer::settle_unstuck) takes nothing of the bags and lays no pile
-/// (emulator policy, docs/player-death-ashes.md "Deaths that cost nothing"). It does only for a character who is not in combat and holds no Corruption: one who is,
-/// is not stuck but leaving a cost behind, and that death pays as a real one does. `player.kill` is not asked: a GM's kill is always free.
-bool unstuck_death_costs_nothing(bool in_combat, bool holds_corruption);
+                              uint32_t glint_drop_percent = kDefaultGlintDropPercent,
+                              MaterialDeathLoss material_loss = MaterialDeathLoss::Standard);
 
 }  // namespace aoc::players

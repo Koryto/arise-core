@@ -77,8 +77,17 @@ bool is_crafting_material(const items::ItemDefinition& definition) {
 // A uniform draw in [0, n) from `dice`; n is at least 1.
 size_t below(std::mt19937_64& dice, size_t n) { return static_cast<size_t>(dice() % n); }
 
-// R4. The share of a (item, quality) is taken from its stacks in bag order: the destroyed part first, then the pile's.
-void take_materials(std::vector<Entry>& entries, DeathLossPlan& plan) {
+// R4. Standard deaths destroy a quarter and pile a quarter per (item, quality) in bag order.
+// MaterialDeathLoss::DropAll (General_Unstuck) moves 100% of every material stack into the ash pile (0% destroyed, 0% kept).
+void take_materials(std::vector<Entry>& entries, MaterialDeathLoss material_loss, DeathLossPlan& plan) {
+    if (material_loss == MaterialDeathLoss::DropAll) {
+        for (auto& entry : entries) {
+            if (!is_material(entry) || entry.left == 0) continue;
+            plan.to_pile.push_back(stack_of(entry, entry.left));
+            entry.left = 0;
+        }
+        return;
+    }
     struct Share {
         uint32_t destroy = 0;
         uint32_t pile = 0;
@@ -196,14 +205,12 @@ DeathItemTraits death_item_traits(const items::ItemDefinitionCatalog& definition
     return out;
 }
 
-bool unstuck_death_costs_nothing(bool in_combat, bool holds_corruption) { return !in_combat && !holds_corruption; }
-
 DeathLossPlan plan_death_loss(const items::InventorySnapshot& inventory, const pvp::corruption_rules::ItemDropRange& corrupted_drop,
                               const std::vector<items::GlintTier>& glint_tiers, const DeathTraitsOf& traits, std::mt19937_64& dice,
-                              uint32_t glint_destroy_percent, uint32_t glint_drop_percent) {
+                              uint32_t glint_destroy_percent, uint32_t glint_drop_percent, MaterialDeathLoss material_loss) {
     DeathLossPlan plan;
     auto entries = entries_of(inventory, glint_tiers, traits);
-    take_materials(entries, plan);
+    take_materials(entries, material_loss, plan);
     take_glint(entries, inventory, glint_tiers, traits, glint_destroy_percent, glint_drop_percent, plan);
     drop_for_corruption(entries, corrupted_drop, dice, plan);
     return plan;

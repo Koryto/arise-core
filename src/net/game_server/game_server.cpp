@@ -10525,16 +10525,13 @@ void GameServer::settle_unstuck(ClientState& cs, const sockaddr_in& addr, const 
     const auto state = character_states_.snapshot(client_key);
     if (!state || state->dead) return;
     spdlog::info("[Combat] {}'s General_Unstuck lands; entering normal death and respawn flow", state->identity.name);
-    // Read before the health goes to nothing and the fight is forgotten below: a character in a fight, or holding Corruption, is not stuck but leaving a cost behind.
-    const bool free_of_cost = aoc::players::unstuck_death_costs_nothing(player_in_combat(client_key), pvp_flags_.held(state->identity.id).corruption > 0.0f);
     character_states_.set_current(state->identity.id, aoc::world::Vital::Health, 0.0f);
     if (telemetry_.on(aoc::telemetry::Family::Combat)) telemetry_death(client_key, aoc::telemetry::DeathCause::Unstuck, {});
     npc_aggro_.forget_player(client_key);
     character_states_.set_in_combat(state->identity.id, false);
-    // General_Unstuck is the player's own way out of a stuck place, not a killing: from one who is neither in combat nor corrupted its death takes nothing of the bags and
-    // lays no pile; from one who is, the death pays like a real one (docs/player-death-ashes.md, "Deaths that cost nothing"). Told now that the health is at nothing, so the
-    // death has its died_at, and before the first ask for the ashes.
-    if (free_of_cost) exempt_death_from_ashes(client_key);
+    // General_Unstuck drops 100% of crafting materials into the ash pile (0% destroyed, 0% kept) and applies normal death
+    // Glint loss (R3) and corrupted drops (R5), so players cannot use Unstuck to fast-travel materials safely (docs/player-death-ashes.md).
+    mark_unstuck_death_for_ashes(client_key);
     settle_player_death(cs, addr, client_key);
 }
 
@@ -10874,6 +10871,15 @@ void GameServer::exempt_death_from_ashes(const std::string& client_key) {
         return;
     }
     player_ashes_.exempt(state->identity.id, state->identity.name, state->died_at);
+}
+
+void GameServer::mark_unstuck_death_for_ashes(const std::string& client_key) {
+    const auto state = character_states_.snapshot(client_key);
+    if (!state || !state->dead) {
+        spdlog::warn("[Ashes] {} is not dead after General_Unstuck; skipping drop-all material mark", state ? state->identity.name : client_key);
+        return;
+    }
+    player_ashes_.mark_drop_all_materials(state->identity.id, state->identity.name, state->died_at);
 }
 
 // ---- The sink of PlayerAshes (features/players/net/player_ashes.h) ----

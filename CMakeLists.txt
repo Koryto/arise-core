@@ -3245,33 +3245,6 @@ endif()
 
 set_target_properties(tether_server PROPERTIES FOLDER "Servers")
 
-# ── Launcher GUI application ─────────────────────────────────────────────────
-# Self-contained Win32 GUI.  Reads config\paths.json for the game exe path
-# and config\server.json for auth_server_host/auth_server_port/tether_port.
-# No gRPC or protobuf dependency — only WinInet (wininet.lib) + nlohmann_json.
-if(WIN32)
-    add_executable(launcher WIN32
-        src/launcher_main.cpp
-    )
-    target_include_directories(launcher PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/src
-    )
-    target_link_libraries(launcher
-        PRIVATE
-            nlohmann_json::nlohmann_json
-            wininet
-            aoc_util
-    )
-    target_compile_features(launcher PRIVATE cxx_std_20)
-    target_compile_definitions(launcher PRIVATE
-        _CRT_SECURE_NO_WARNINGS
-        WIN32_LEAN_AND_MEAN
-        NOMINMAX
-        _WIN32_WINNT=0x0A00
-    )
-    set_target_properties(launcher PROPERTIES FOLDER "Tools")
-endif()
-
 # So it can include net/ and protocol/ by the same spelling everything else
 # uses. Without this it reached for `../net/...`, which broke the moment the
 # header moved into a subdirectory.
@@ -4355,9 +4328,15 @@ target_compile_features(aoc_live_rates PUBLIC cxx_std_20)
 # Dynamic population & economy auto-tuner (features/live_rates/data/dynamic_scaler.{h,cpp}) and config/balance.json +
 # config/dynamic-tuning.json parsing, log-space interpolation, EMA, closed-loop guard, combat-core invariance, and
 # operator*dynamic rate composition. No database; registered through AOC_TEST_TARGETS above.
+set(AOC_TEST_CONFIG_OVERLAYS "" CACHE STRING
+    "Optional semicolon-separated config overlay directories used by tests")
+string(REPLACE ";" "|" _aoc_test_overlay_dirs_pipe "${AOC_TEST_CONFIG_OVERLAYS}")
+
 add_executable(test_dynamic_scaler src/tests/test_dynamic_scaler.cpp)
 target_include_directories(test_dynamic_scaler PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_compile_definitions(test_dynamic_scaler PRIVATE AOC_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_definitions(test_dynamic_scaler PRIVATE
+    AOC_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+    AOC_TEST_OVERLAY_DIRS="${_aoc_test_overlay_dirs_pipe}")
 target_link_libraries(test_dynamic_scaler PRIVATE aoc_live_rates nlohmann_json::nlohmann_json Threads::Threads)
 
 
@@ -4367,7 +4346,9 @@ target_link_libraries(test_dynamic_scaler PRIVATE aoc_live_rates nlohmann_json::
 add_executable(test_phase2_balance_and_corruption
     src/tests/test_phase2_balance_and_corruption.cpp)
 target_include_directories(test_phase2_balance_and_corruption PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_compile_definitions(test_phase2_balance_and_corruption PRIVATE AOC_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_definitions(test_phase2_balance_and_corruption PRIVATE
+    AOC_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+    AOC_TEST_OVERLAY_DIRS="${_aoc_test_overlay_dirs_pipe}")
 target_link_libraries(test_phase2_balance_and_corruption PRIVATE
     aoc_live_rates aoc_pvp aoc_caravans aoc_world_data aoc_items aoc_emit_codecs
     nlohmann_json::nlohmann_json spdlog::spdlog Threads::Threads)
@@ -7965,7 +7946,10 @@ target_link_libraries(test_citizenship_window_codec_edges PRIVATE aoc_node_layou
 add_executable(test_item_stat_overrides src/tests/test_item_stat_overrides.cpp src/net/world_state/world_state.cpp)
 target_include_directories(test_item_stat_overrides PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(test_item_stat_overrides PRIVATE aoc_util nlohmann_json::nlohmann_json Threads::Threads aoc_abilities aoc_emit_codecs aoc_world_data aoc_items aoc_character_persistence)
-target_compile_definitions(test_item_stat_overrides PRIVATE AOC_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_definitions(test_item_stat_overrides PRIVATE
+    AOC_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+    AOC_GAME_DATA_DIR="${AOC_GAME_DATA_DIR}"
+    AOC_TEST_OVERLAY_DIRS="${_aoc_test_overlay_dirs_pipe}")
 
 
 # Standalone regression checks for dialogue requirements edges.

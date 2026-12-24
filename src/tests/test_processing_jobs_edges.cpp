@@ -217,9 +217,10 @@ int main() {
     assert((job.seconds_left(150.0) == 0.0));
 
     // ---- 3. processing_job_times_from_unix boundary at kUnixFloor (1e9) ----------------------------------
-    // Above kUnixFloor: shifted by kEpoch (1'781'000'000)
+    // Above kUnixFloor: shifted by kEpoch
+    constexpr double kEpoch = static_cast<double>(aoc::world::GameClock::kEpoch);
     ProcessingJob unix_job1;
-    unix_job1.start_time = 1'781'005'000.0;
+    unix_job1.start_time = kEpoch + 5000.0;
     processing_job_times_from_unix(unix_job1);
     assert((unix_job1.start_time == 5000.0));
 
@@ -227,8 +228,7 @@ int main() {
     ProcessingJob unix_job2;
     unix_job2.start_time = 1'000'000'001.0;
     processing_job_times_from_unix(unix_job2);
-    assert((unix_job2.start_time == 1'000'000'001.0 - 1'781'000'000.0));
-    assert((unix_job2.start_time == -780'999'999.0));
+    assert((unix_job2.start_time == 1'000'000'001.0 - kEpoch));
 
     // Exactly at kUnixFloor: not strictly greater than kUnixFloor, remains unchanged
     ProcessingJob unix_job3;

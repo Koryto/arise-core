@@ -14,9 +14,9 @@
 //   - the relay's tier read does not throw (a Corruption it cannot turn into a tier is tier 0, said in the log, so a broken design never holds the Corruption on);
 //   - the death's pile is INSERTED, never saved over an id: a try made over an earlier try's late COMMIT meets the row and is settled from it (LootPileExists);
 //   - an unknown outcome is read back by a per-second pass beside the registrations (read_back_unknown), not only by the ask of a character who is dead.
-//   - a death that costs nothing is made by two roads and no more -- General_Unstuck's hit (settle_unstuck) and a GM's kill (player.kill) -- through the one
-//     GameServer::exempt_death_from_ashes, which is PlayerAshes::exempt, called after the kill and before the first ask; a real kill (damage, a strike, the native
-//     batch, !hurt, player.damage) never exempts, and settle_player_death itself knows nothing of it.
+//   - a death that costs nothing is made by GM's kill (player.kill) alone through GameServer::exempt_death_from_ashes (`PlayerAshes::exempt`), called after the kill
+//     and before the first ask; General_Unstuck's hit (settle_unstuck) is never exempt and calls GameServer::mark_unstuck_death_for_ashes (`PlayerAshes::mark_drop_all_materials`)
+//     so 100% of crafting materials drop into the ash pile alongside normal Glint and R5 drops; a real kill never exempts or marks drop-all, and settle_player_death itself knows nothing of either.
 #include "tests/source_pins.h"
 
 #include <algorithm>
@@ -93,17 +93,13 @@ int main() {
     pin(has(header, "aoc::net::PlayerAshes player_ashes_{player_ashes_relay_, aoc::util::random_seed64()};"),
         "the dice of a corrupted death are seeded from random_seed64, not std::random_device alone", "player_ashes_ is not seeded from random_seed64 in game_server.h");
 
-    // ---- a death that costs nothing: General_Unstuck's hit and a GM's kill, through the one exempt_death_from_ashes ----
+    // ---- General_Unstuck drops 100% of crafting materials into the ash pile; only a GM's kill (player.kill) costs nothing ----
     const auto unstuck = squash(between(server, "void GameServer::settle_unstuck(", "void GameServer::settle_player_death(", "settle_unstuck"));
-    pin(in_order(unstuck, "character_states_.set_current(state->identity.id, aoc::world::Vital::Health, 0.0f);", "if (free_of_cost) exempt_death_from_ashes(client_key);") &&
-            in_order(unstuck, "if (free_of_cost) exempt_death_from_ashes(client_key);", "settle_player_death(cs, addr, client_key);") && occurrences(unstuck, "exempt_death_from_ashes(") == 1,
-        "General_Unstuck's hit loses nothing for one who is free of cost: the death is exempt once the health is at nothing (the death has its died_at then) and before settle_player_death asks for the ashes",
-        "settle_unstuck does not call exempt_death_from_ashes(client_key) behind free_of_cost between the health going to 0 and settle_player_death");
-    pin(has(unstuck, "const bool free_of_cost = aoc::players::unstuck_death_costs_nothing(player_in_combat(client_key), pvp_flags_.held(state->identity.id).corruption > 0.0f);") &&
-            in_order(unstuck, "const bool free_of_cost =", "character_states_.set_current(state->identity.id, aoc::world::Vital::Health, 0.0f);") &&
-            in_order(unstuck, "const bool free_of_cost =", "npc_aggro_.forget_player(client_key);") && in_order(unstuck, "const bool free_of_cost =", "character_states_.set_in_combat("),
-        "General_Unstuck is free only when the character is not in combat and holds no Corruption, read BEFORE the health goes to nothing and the fight is forgotten (test_death_loss drives the rule)",
-        "settle_unstuck's free_of_cost is not unstuck_death_costs_nothing(player_in_combat(client_key), Corruption > 0), or is read after the fight is forgotten");
+    pin(in_order(unstuck, "character_states_.set_current(state->identity.id, aoc::world::Vital::Health, 0.0f);", "mark_unstuck_death_for_ashes(client_key);") &&
+            in_order(unstuck, "mark_unstuck_death_for_ashes(client_key);", "settle_player_death(cs, addr, client_key);") &&
+            occurrences(unstuck, "mark_unstuck_death_for_ashes(") == 1 && !has(unstuck, "exempt_death_from_ashes("),
+        "General_Unstuck's hit marks the death drop-all-materials once health hits 0 and before settle_player_death asks for the ashes, and never exempts it",
+        "settle_unstuck does not call mark_unstuck_death_for_ashes(client_key) between Health=0 and settle_player_death, or still calls exempt_death_from_ashes");
     const auto dev_api = without_comments(read_source(root / "src/features/gm_tools/net/gm_dev_api.inl"));
     const auto gm_kill = squash(between(dev_api, "api.add({\"player.kill\"", "api.add({\"player.gm_status\"", "player.kill"));
     pin(in_order(gm_kill, "\"operation\", \"set_health\"", "exempt_death_from_ashes(*key);") && in_order(gm_kill, "exempt_death_from_ashes(*key);", "settle_player_death(*cs, cs->addr, *key);") &&
@@ -113,22 +109,35 @@ int main() {
     pin(occurrences(dev_api, "exempt_death_from_ashes(") == 1 && !has(dev_api, "player_ashes_.exempt("),
         "no other dev-API road exempts: player.damage, which can kill, is a real kill, and nothing there reaches the component by a road of its own",
         "gm_dev_api.inl calls exempt_death_from_ashes( more than once, or player_ashes_.exempt(");
-    pin(occurrences(server, "exempt_death_from_ashes(") == 2 && occurrences(server, "player_ashes_.exempt(") == 1,
-        "exempt_death_from_ashes( stands at two places in game_server.cpp, its definition and settle_unstuck, and PlayerAshes::exempt is called from it alone",
+    pin(occurrences(server, "exempt_death_from_ashes(") == 1 && occurrences(server, "player_ashes_.exempt(") == 1,
+        "exempt_death_from_ashes( stands only at its definition in game_server.cpp, and PlayerAshes::exempt is called from it alone",
         "the number of exempt_death_from_ashes( or player_ashes_.exempt( in game_server.cpp changed: a new road that costs nothing, or one lost");
-    pin(!has(settle, "exempt") && !has(revive, "exempt"),
-        "settle_player_death and revive_player know nothing of an exemption: a death asks the ashes, and the component remembers the exemption it was given",
-        "settle_player_death or revive_player mentions an exemption");
-    const auto exempting = squash(between(server, "void GameServer::exempt_death_from_ashes(", "std::optional<aoc::items::InventorySnapshot> GameServer::PlayerAshesRelay::inventory_of(",
+    pin(occurrences(server, "mark_unstuck_death_for_ashes(") == 2 && occurrences(server, "player_ashes_.mark_drop_all_materials(") == 1,
+        "mark_unstuck_death_for_ashes( stands at two places in game_server.cpp, its definition and settle_unstuck, and PlayerAshes::mark_drop_all_materials is called from it alone",
+        "the number of mark_unstuck_death_for_ashes( or player_ashes_.mark_drop_all_materials( in game_server.cpp changed");
+    pin(!has(settle, "exempt") && !has(revive, "exempt") && !has(settle, "mark_drop_all_materials") && !has(revive, "mark_drop_all_materials"),
+        "settle_player_death and revive_player know nothing of exemption or drop-all: a death asks the ashes, and the component remembers the mode it was given",
+        "settle_player_death or revive_player mentions an exemption or drop-all");
+    const auto exempting = squash(between(server, "void GameServer::exempt_death_from_ashes(", "void GameServer::mark_unstuck_death_for_ashes(",
                                           "exempt_death_from_ashes"));
     pin(has(exempting, "if (!state || !state->dead) {") &&
             has(exempting, "return; } player_ashes_.exempt(state->identity.id, state->identity.name, state->died_at)"),
         "the exemption is of the death the character lies in now (its died_at), made once they are dead",
         "exempt_death_from_ashes does not hand PlayerAshes::exempt the dead character's id, name and died_at");
-    // The two roads that cost nothing are the only files of the tree that make a death cost nothing: a real kill is charged.
+    const auto marking = squash(between(server, "void GameServer::mark_unstuck_death_for_ashes(",
+                                        "std::optional<aoc::items::InventorySnapshot> GameServer::PlayerAshesRelay::inventory_of(",
+                                        "mark_unstuck_death_for_ashes"));
+    pin(has(marking, "if (!state || !state->dead) {") &&
+            has(marking, "return; } player_ashes_.mark_drop_all_materials(state->identity.id, state->identity.name, state->died_at)"),
+        "the unstuck drop-all mark is of the death the character lies in now (its died_at), made once they are dead",
+        "mark_unstuck_death_for_ashes does not hand PlayerAshes::mark_drop_all_materials the dead character's id, name and died_at");
+    // Only GM player.kill makes a death cost nothing; only General_Unstuck marks drop-all-materials; a real kill is charged standard R3-R5.
     pin(callers("exempt_death_from_ashes(") == std::vector<std::string>{"features/gm_tools/net/gm_dev_api.inl", "net/game_server/game_server.cpp", "net/game_server/game_server.h"} &&
-            callers("player_ashes_.exempt(") == std::vector<std::string>{"net/game_server/game_server.cpp"},
-        "no other file makes a death cost nothing: a real kill is charged", "a file under src/ other than game_server.cpp, game_server.h and gm_dev_api.inl calls exempt_death_from_ashes(, or one calls player_ashes_.exempt(");
+            callers("player_ashes_.exempt(") == std::vector<std::string>{"net/game_server/game_server.cpp"} &&
+            callers("mark_unstuck_death_for_ashes(") == std::vector<std::string>{"net/game_server/game_server.cpp", "net/game_server/game_server.h"} &&
+            callers("player_ashes_.mark_drop_all_materials(") == std::vector<std::string>{"net/game_server/game_server.cpp"},
+        "only player.kill exempts a death and only General_Unstuck marks drop-all-materials",
+        "unexpected caller of exempt_death_from_ashes, mark_unstuck_death_for_ashes, player_ashes_.exempt, or player_ashes_.mark_drop_all_materials");
     const auto store = squash(between(server, "aoc::items::InventorySnapshot GameServer::PlayerAshesRelay::store(", "void GameServer::PlayerAshesRelay::sync_inventory(",
                                       "PlayerAshesRelay::store"));
     pin(has(store, "server.postgres_inventory().with_companion(") &&

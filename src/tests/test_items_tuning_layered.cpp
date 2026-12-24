@@ -87,6 +87,17 @@ int main() {
     assert(std::fabs(merged.item_stat_overrides[0].stats.at(0x6357c09a5679ULL)[0] - 0.05f) < 1e-4f);
     assert(std::fabs(merged.item_stat_overrides[0].stats.at(0x5429e60c38110092ULL)[0] - 200.0f) < 1e-4f);
 
+    // An explicit higher overlay with stack_by_rarity.enabled = false (even with empty items) disables lower layers,
+    // while an overlay omitting stack_by_rarity leaves the lower layer enabled.
+    const fs::path unrelated_file = tmp.path / "unrelated" / "items-tuning.json";
+    const fs::path disable_file = tmp.path / "disable" / "items-tuning.json";
+    write_file(unrelated_file, "{}\n");
+    write_file(disable_file, R"({ "stack_by_rarity": { "enabled": false } })");
+    const auto still_on = aoc::items::ItemsTuning::load_layered({core_file, content_file, qol_file, unrelated_file});
+    assert(still_on.stack_by_rarity.enabled);
+    const auto turned_off = aoc::items::ItemsTuning::load_layered({core_file, content_file, qol_file, disable_file});
+    assert(!turned_off.stack_by_rarity.enabled);
+
     std::cout << "test_items_tuning_layered: ok\n";
     return 0;
 }

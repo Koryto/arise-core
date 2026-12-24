@@ -87,8 +87,21 @@ std::string CharacterListEquipmentCodec::item_data(items::EquipSlot slot, const 
 
 std::string CharacterListEquipmentCodec::item_list(const items::InventorySnapshot& inventory) {
     std::string out;
+    const items::ItemInstance* head_costume = nullptr;
+    uint64_t head_proxy_id = 0;
+    if (const auto it = inventory.equipment.find(items::EquipSlot::Costume); it != inventory.equipment.end()) {
+        head_proxy_id = items::head_only_costume_appearance_id(it->second.variant.item_id);
+        if (head_proxy_id != 0) head_costume = &it->second;
+    }
+    if (head_costume) {
+        items::ItemInstance proxy = *head_costume;
+        proxy.variant.item_id = head_proxy_id;
+        proxy.enchantment = 0;
+        Wire::put_bytes(out, 1, item_data(items::EquipSlot::Helmet, proxy));
+    }
     for (const auto& [slot, item] : inventory.equipment) {
         if (!item.variant.item_id) continue;
+        if (head_costume && (slot == items::EquipSlot::Costume || slot == items::EquipSlot::Helmet)) continue;
         Wire::put_bytes(out, 1, item_data(slot, item));                 // ItemList.items
     }
     return out;

@@ -244,10 +244,11 @@ void check_list() {
     expected.push_back(229);  // public.schema_version module namespace column and (module, version) primary key
     expected.push_back(230);  // shop supporter nameplate titles default ON (#2024)
     expected.push_back(231);  // strip non-base Money-tier currency rows (Silver/Gold)
+    expected.push_back(232);  // re-epoch stored GameClock timestamps by -7200000 s (1781000000 -> 1788200000)
     std::vector<int> shipped;
     // The core's own list: 155, 157, 159, 181, 188, 198 and 217 are the anti-cheat module's (modules/anticheat/tests/test_migrations.cpp pins them and the merged list).
     for (const auto& migration : core_migrations()) shipped.push_back(migration.version);
-    check(shipped == expected, "core_migrations() must match the shipped versions through 231, less the module's 155, 157, 159, 181, 188, 198 and 217");
+    check(shipped == expected, "core_migrations() must match the shipped versions through 232, less the module's 155, 157, 159, 181, 188, 198 and 217");
     // 86 restates the seven-argument item.replace_inventory that 84 made, with the enchantment column. A later migration
     // that restates the function from an older copy, or drops it and makes a new one as 84 did, would make every save
     // after it write level 0 without an error, so each one must keep the column. One that restated the six-argument
@@ -323,9 +324,23 @@ int64_t rows_counted(Session& session, const std::string& sql, const Parameters&
     return rows.integer(0, 0);
 }
 
-// What 46 must have left, however often it ran; `wallet_table` says 47 has not dropped character_wallet yet.
-void check_migrated(Database& database, bool wallet_table) {
+// What 46 (and, when `reepoched` is true, 232's -7200000 s GameClock shift) must have left;
+// `wallet_table` says 47 has not dropped character_wallet yet.
+void check_migrated(Database& database, bool wallet_table, bool reepoched = false) {
     auto session = database.session();
+    const double base = reepoched ? 1800000.0 : 9000000.0;
+    const auto num = [](double v) {
+        char buf[64];
+        std::snprintf(buf, sizeof buf, "%.6g", v);
+        return std::string(buf);
+    };
+    const std::string b = std::to_string(static_cast<int64_t>(base));
+    const std::string b_half = b + ".5";
+    const std::string b_quarter = b + ".25";
+    const std::string b100_half = std::to_string(static_cast<int64_t>(base) + 100) + ".5";
+    const std::string b200 = std::to_string(static_cast<int64_t>(base) + 200);
+    const std::string b300 = std::to_string(static_cast<int64_t>(base) + 300);
+    (void)num;
 
     // The wallet: a's two non-zero rows copied, the 0 and the def past a
     // bigint's range not; b's develop row kept over the wallet's.
@@ -348,28 +363,28 @@ void check_migrated(Database& database, bool wallet_table) {
 
     // Processing jobs (43): the Unix start moved, the converted one left.
     check(rows_counted(session, "select count(*) from character_processing_jobs"
-                         " where (craft_id = 'c1' and start_time = 9000000.5)"
-                         "    or (craft_id = 'c2' and start_time = 9000000.25)") == 2,
+                         " where (craft_id = 'c1' and start_time = " + b_half + ")"
+                         "    or (craft_id = 'c2' and start_time = " + b_quarter + ")") == 2,
           "processing start_time must move onto the synchronized clock once");
 
     // Commissions (44): accepted_at and completed_at, a null left null.
     check(rows_counted(session, "select count(*) from character_quests"
-                         " where (instance_guid = 'q1' and accepted_at = 9000000 and completed_at is null)"
-                         "    or (instance_guid = 'q2' and accepted_at = 9000000 and completed_at = 9000100.5)") == 2,
+                         " where (instance_guid = 'q1' and accepted_at = " + b + " and completed_at is null)"
+                         "    or (instance_guid = 'q2' and accepted_at = " + b + " and completed_at = " + b100_half + ")") == 2,
           "commission times must move onto the synchronized clock once");
 
     // Story quests (45): the columns, and each objective's started_at in
     // both shapes of the jsonb, with the order, the other keys, a -1 ("not
     // started"), a 0 and the variables left alone.
     check(rows_counted(session, "select count(*) from character_story_quests"
-                         " where (quest_id = 1 and started_at = 9000000 and completed_at is null)"
-                         "    or (quest_id = 2 and started_at = 9000000 and completed_at = 9000200)"
-                         "    or (quest_id = 3 and started_at = 9000000)") == 3,
+                         " where (quest_id = 1 and started_at = " + b + " and completed_at is null)"
+                         "    or (quest_id = 2 and started_at = " + b + " and completed_at = " + b200 + ")"
+                         "    or (quest_id = 3 and started_at = " + b + ")") == 3,
           "story quest times must move onto the synchronized clock once");
     check(rows_counted(session, "select count(*) from character_story_quests where quest_id = 1"
                          " and jsonb_typeof(objectives) = 'object'"
                          " and jsonb_array_length(objectives->'objectives') = 3"
-                         " and (objectives->'objectives'->0->>'started_at')::double precision = 9000000.5"
+                         " and (objectives->'objectives'->0->>'started_at')::double precision = " + b_half +
                          " and (objectives->'objectives'->0->>'count')::int = 1"
                          " and (objectives->'objectives'->1->>'started_at')::double precision = -1"
                          " and not (objectives->'objectives'->2 ? 'started_at')"
@@ -379,7 +394,7 @@ void check_migrated(Database& database, bool wallet_table) {
     check(rows_counted(session, "select count(*) from character_story_quests where quest_id = 2"
                          " and jsonb_typeof(objectives) = 'array'"
                          " and jsonb_array_length(objectives) = 2"
-                         " and (objectives->0->>'started_at')::double precision = 9000300"
+                         " and (objectives->0->>'started_at')::double precision = " + b300 +
                          " and (objectives->1->>'started_at')::double precision = 0") == 1,
           "an objective's started_at in the bare array must move, and a 0 stay");
     check(rows_counted(session, "select count(*) from character_story_quests where quest_id = 3"
@@ -469,7 +484,7 @@ int main() {
             pre_wallets.adjust("wm-a", aoc::protocol::emit::WalletCodec::kGold, 2000, aoc::test::kSeedMoney);
             pre_wallets.adjust("wm-a", aoc::protocol::emit::WalletCodec::kSilver, 50, aoc::test::kSeedMoney);
         }
-        check(apply_schema(database) == 231, "the full list must take the database to 231");
+        check(apply_schema(database) == 232, "the full list must take the database to 232");
         {
             WalletStore post_wallets(database);
             const auto after_231 = post_wallets.load("wm-a");
@@ -479,7 +494,7 @@ int main() {
         }
         check(database.session().exec("select enchantment from item.inventory_items where instance_id = 'wm-old-item'").integer(0, 0) == 0,
               "migration 86 gives an existing inventory row level zero");
-        check_migrated(database, false);
+        check_migrated(database, false, true);
         {
             auto session = database.session();
             check(rows_counted(session, "select count(*) from pg_tables where tablename = 'character_wallet'") == 0,

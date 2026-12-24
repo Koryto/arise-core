@@ -130,21 +130,20 @@ declare
         'account.ip_geo', 'account.support_tickets', 'account.support_messages',
         'account.support_files', 'account.support_reads', 'account.support_macros', 'account.support_blocked', 'account.support_mentions', 'account.player_warnings',
         'account.devices', 'account.device_bans', 'account.device_pairs', 'account.device_gate',
-        'account.probation', 'account.suspect_counts', 'account.tpm_gate', 'account.tpm_checks',
-        'account.guard_kicks',
+        'account.probation', 'account.suspect_counts',
         'account.blocked_countries', 'account.blocked_mail_domains', 'account.chat_bans',
         -- The drop log (migration 127): the server writes and purges it through item.note_drops and item.purge_drops (v_server_optional) and no other way.
         'item.drop_rolls', 'item.drop_items', 'item.drop_expected', 'item.drop_item_names', 'world.live_rates', 'world.design_overrides',
         -- The telemetry (migration 134): the server writes it through telemetry.note and telemetry.maintain (v_server_optional) and no other way. Only the parents are
         -- listed: a partition is created by those functions, owned by the owner, and is no table to classify (the check below skips relispartition).
         'telemetry.positions', 'telemetry.presence', 'telemetry.ability_uses', 'telemetry.harvests', 'telemetry.kills', 'telemetry.deaths', 'telemetry.pvp_kills',
-        'telemetry.xp', 'telemetry.progress', 'telemetry.suspects',
-        -- The cosmetics shop (migrations 223, 225): written only through shop.* definer functions (v_shop_callable / v_server_optional).
+        'telemetry.xp', 'telemetry.progress', 'telemetry.suspects'];
+    -- Tables optional extension modules create (audit reviews, attestation/guard gates, cosmetics shop): protected like the ones above
+    -- where they exist, while a core-only database does not have them (the checks below ask to_regclass).
+    v_protected_optional constant text[] := array[
+        'account.audit_reviews', 'account.tpm_gate', 'account.tpm_checks', 'account.guard_kicks',
         'shop.ember_packs', 'shop.catalog_skus', 'shop.bundle_items', 'shop.wallets', 'shop.wallet_ledger',
         'shop.topup_orders', 'shop.entitlements', 'shop.claims', 'shop.webhook_events', 'shop.payouts', 'shop.supporter_profiles'];
-    -- Tables the anti-cheat module's migrations create (migration 157, modules/anticheat/): protected like the ones above where they exist, and a database without the module
-    -- does not have them (the checks below ask to_regclass).
-    v_protected_optional constant text[] := array['account.audit_reviews'];
     -- Functions the server calls. Every other function is executable by the owner alone. The same list, spelled the same,
     -- is server_callable_functions() in src/storage/postgres/schema.h, which the server checks at start-up.
     v_callable constant text[] := array[
@@ -511,6 +510,7 @@ begin
     execute format('grant create on schema public to %I', v_owner);
     execute format('grant create on database %I to %I', current_database(), v_owner);
     foreach v_schema in array v_schemas loop
+        continue when not exists (select 1 from pg_namespace where nspname = v_schema);
         execute format('alter schema %I owner to %I', v_schema, v_owner);
     end loop;
     -- Tables (their indexes, constraints and toast follow; public holds schema_version alone, by the check above).
@@ -539,6 +539,7 @@ begin
     -- PostgreSQL 13 and 14 let everyone create in public, which is first on every search_path, the migrator's too.
     revoke create on schema public from public;
     foreach v_schema in array v_all_schemas loop
+        continue when not exists (select 1 from pg_namespace where nspname = v_schema);
         execute format('revoke all on all tables in schema %I from %I', v_schema, v_server);
         if v_schema = 'account' then
             -- Password hashes and sessions: no table for the game server, not even to look. Its one function (and the
@@ -561,6 +562,7 @@ begin
     -- Functions are executable by PUBLIC unless that is taken away, for the existing ones and the ones the owner
     -- creates later (a default privilege without IN SCHEMA, which is the only kind that can remove PUBLIC's).
     foreach v_schema in array v_schemas loop
+        continue when not exists (select 1 from pg_namespace where nspname = v_schema);
         execute format('revoke execute on all functions in schema %I from public', v_schema);
         execute format('revoke execute on all functions in schema %I from %I', v_schema, v_server);
     end loop;
@@ -586,6 +588,7 @@ begin
 
     -- ---- arise_auth, arise_admin, arise_mailer, arise_audit and arise_shop, rebuilt from nothing too ----
     foreach v_schema in array v_all_schemas loop
+        continue when not exists (select 1 from pg_namespace where nspname = v_schema);
         foreach v_role in array v_edge_roles loop
             execute format('revoke all on all tables in schema %I from %I', v_schema, v_role);
             execute format('revoke all on schema %I from %I', v_schema, v_role);
@@ -618,15 +621,21 @@ begin
     -- arise_audit: the detector functions. Like the mailer, no table and not schema_version.
     execute format('grant usage on schema account to %I', v_audit);
     -- arise_shop (or arise_auth fallback until arise_shop login exists): shop functions + narrow account auth helpers.
-    execute format('grant usage on schema shop, account to %I', v_shop_target);
+    execute format('grant usage on schema account to %I', v_shop_target);
+    if exists (select 1 from pg_namespace where nspname = 'shop') then
+        execute format('grant usage on schema shop to %I', v_shop_target);
+    end if;
     execute format('grant select on public.schema_version to %I', v_shop_target);
     foreach v_schema in array v_schemas loop
+        continue when not exists (select 1 from pg_namespace where nspname = v_schema);
         foreach v_role in array v_edge_roles loop
             execute format('revoke execute on all functions in schema %I from %I', v_schema, v_role);
         end loop;
     end loop;
     foreach v_item in array v_auth_callable loop
-        execute format('grant execute on function %s to %I', v_item::regprocedure, v_auth);
+        if to_regprocedure(v_item) is not null then
+            execute format('grant execute on function %s to %I', v_item::regprocedure, v_auth);
+        end if;
     end loop;
     foreach v_item in array v_admin_callable loop
         execute format('grant execute on function %s to %I', v_item::regprocedure, v_admin);

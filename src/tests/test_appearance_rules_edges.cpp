@@ -534,6 +534,27 @@ int main() {
         assert(default_h.equip_slot == 0 && default_h.record_guid == 0 && default_h.enchantment_level == 0);
     }
 
+    // Head-only Costume cosmetic (Festive Elf Hat): dresses Helmet (1) via its proxy while preserving all body armor!
+    {
+        InventorySnapshot inv = empty_snapshot();
+        equip(inv, static_cast<uint8_t>(EquipSlot::Helmet), 0x1001);
+        equip(inv, static_cast<uint8_t>(EquipSlot::Chest), 0x1002);
+        inv.equipment.at(EquipSlot::Chest).enchantment = 3;
+        equip(inv, static_cast<uint8_t>(EquipSlot::Costume), items::kElfHatCosmeticItemId);
+
+        const auto shown = items::equipment_appearance(inv, {true, true});
+        assert(shown.size() == 2);
+        assert((shown[0] == world::AppearanceEntry{items::kElfHatHeadProxyItemId, items::kItemDesignTypeId, 0,
+                                                   static_cast<uint8_t>(EquipSlot::Helmet)}));
+        assert((shown[1] == world::AppearanceEntry{0x1002, items::kItemDesignTypeId, 3,
+                                                   static_cast<uint8_t>(EquipSlot::Chest)}));
+
+        const auto hidden_helm = items::equipment_appearance(inv, {false, true});
+        assert(hidden_helm.size() == 1);
+        assert((hidden_helm[0] == world::AppearanceEntry{0x1002, items::kItemDesignTypeId, 3,
+                                                         static_cast<uint8_t>(EquipSlot::Chest)}));
+    }
+
     std::cout << "test_appearance_rules_edges: refusal paths, skin substitution, isolated exclusions, and visibility boundaries verified\n";
     return 0;
 }

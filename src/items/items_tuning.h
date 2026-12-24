@@ -82,6 +82,7 @@
 namespace aoc::items {
 
 struct StackByRarity {
+    bool present = false;
     bool enabled = false;
     std::set<uint64_t> items;
 };

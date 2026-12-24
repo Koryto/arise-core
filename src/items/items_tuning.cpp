@@ -21,10 +21,13 @@ ItemsTuning ItemsTuning::load(const std::filesystem::path& path) {
         if (!stream) return tuning;
         nlohmann::json document;
         stream >> document;
-        const auto section = document.value("stack_by_rarity", nlohmann::json::object());
-        tuning.stack_by_rarity.enabled = section.value("enabled", false);
-        for (const auto& item : section.value("items", nlohmann::json::array()))
-            tuning.stack_by_rarity.items.insert(std::stoull(item.at("item_id").get<std::string>(), nullptr, 16));
+        if (document.contains("stack_by_rarity") && document.at("stack_by_rarity").is_object()) {
+            tuning.stack_by_rarity.present = true;
+            const auto& section = document.at("stack_by_rarity");
+            tuning.stack_by_rarity.enabled = section.value("enabled", false);
+            for (const auto& item : section.value("items", nlohmann::json::array()))
+                tuning.stack_by_rarity.items.insert(std::stoull(item.at("item_id").get<std::string>(), nullptr, 16));
+        }
         // A bad custom item is skipped alone: the rune rule above and the other entries keep loading.
         for (const auto& entry : document.value("custom_items", nlohmann::json::array())) {
             try {
@@ -185,7 +188,8 @@ ItemsTuning ItemsTuning::load(const std::filesystem::path& path) {
 }
 
 void ItemsTuning::merge_from(const ItemsTuning& overlay) {
-    if (overlay.stack_by_rarity.enabled || !overlay.stack_by_rarity.items.empty()) {
+    if (overlay.stack_by_rarity.present || overlay.stack_by_rarity.enabled || !overlay.stack_by_rarity.items.empty()) {
+        stack_by_rarity.present = true;
         stack_by_rarity.enabled = overlay.stack_by_rarity.enabled;
         stack_by_rarity.items.insert(overlay.stack_by_rarity.items.begin(), overlay.stack_by_rarity.items.end());
     }

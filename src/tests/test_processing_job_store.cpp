@@ -12,6 +12,7 @@
 #include "tests/pg_test_schema.h"
 #include "features/crafting/storage/processing_job_store.h"
 #include "storage/postgres/schema.h"
+#include "world/game_clock.h"
 
 #include <cassert>
 #include <cstdlib>
@@ -155,19 +156,21 @@ int main() {
     // (effective_start is converted by migration 19's SQL, so it is read as stored.)
     {
         const std::string unix_row = "0000000000000000000000000000aa05";
-        auto old = job("anna", unix_row, 5, 9772338);
-        old.state.start_time = 1'790'772'338;
+        constexpr double kSync = 9'772'338.0;
+        const double unix_start = kSync + static_cast<double>(aoc::world::GameClock::kEpoch);
+        auto old = job("anna", unix_row, 5, kSync);
+        old.state.start_time = unix_start;
         store.save(old);
         database.session().exec("update processing_jobs set format = 1 where craft_id = $1", {unix_row});
         auto jobs = store.load("anna");
         assert(jobs.size() == 3 && jobs[2].state.craft_id == unix_row);
-        assert(jobs[2].state.start_time == 9'772'338 && jobs[2].effective_start == 9772338);
+        assert(jobs[2].state.start_time == kSync && jobs[2].effective_start == kSync);
         {
             auto session = database.session();
             assert(session.exec("select format from processing_jobs where craft_id = $1", {unix_row}).integer(0, 0) == 2);
         }
         jobs = store.load("anna");
-        assert(jobs[2].state.start_time == 9'772'338);  // converted once, not again
+        assert(jobs[2].state.start_time == kSync);  // converted once, not again
         database.session().exec("delete from processing_jobs where craft_id = $1", {unix_row});
         std::cout << "  [ok] a format-1 row's start_time moves to the synchronized clock and is saved as format 2\n";
     }

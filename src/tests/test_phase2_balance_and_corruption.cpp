@@ -24,7 +24,34 @@
 #include <string>
 #include <vector>
 
+#ifndef AOC_TEST_OVERLAY_DIRS
+#define AOC_TEST_OVERLAY_DIRS ""
+#endif
+
 namespace {
+
+struct ResolvedConfig {
+    std::filesystem::path path;
+    bool from_overlay = false;
+};
+
+ResolvedConfig resolve_test_config(const std::filesystem::path& repo, const char* filename) {
+    std::vector<std::filesystem::path> overlays;
+    const std::string raw = AOC_TEST_OVERLAY_DIRS;
+    size_t pos = 0;
+    while (pos <= raw.size()) {
+        const size_t sep = raw.find('|', pos);
+        const std::string part = raw.substr(pos, sep == std::string::npos ? sep : sep - pos);
+        if (!part.empty()) overlays.emplace_back(part);
+        if (sep == std::string::npos) break;
+        pos = sep + 1;
+    }
+    for (auto it = overlays.rbegin(); it != overlays.rend(); ++it) {
+        const auto candidate = *it / filename;
+        if (std::filesystem::is_regular_file(candidate)) return {candidate, true};
+    }
+    return {repo / "config" / filename, false};
+}
 
 int g_failed = 0;
 
@@ -88,12 +115,26 @@ void test_balance_defaults_and_config(const std::filesystem::path& repo) {
     check(!aoc::balance::corruption_blight_decay_enabled(), "retail fallback: blight decay off");
     check(!aoc::balance::corruption_wilderness_respawn_enabled(), "retail fallback: wilderness respawn off");
 
-    // 2. Load shipped config/balance.json with zero warnings.
+    // 2. Load config/balance.json (via configured test overlays when present) with zero warnings.
+    const auto resolved = resolve_test_config(repo, "balance.json");
     std::vector<std::string> warnings;
     bool missing = false;
-    const auto cfg = aoc::balance::BalanceConfig::load(repo / "config" / "balance.json", &warnings, &missing);
+    const auto cfg = aoc::balance::BalanceConfig::load(resolved.path, &warnings, &missing);
     check(!missing, "config/balance.json exists");
     check(warnings.empty(), "config/balance.json loads with zero warnings");
+    if (!resolved.from_overlay) {
+        check(!cfg.enabled, "standalone core config/balance.json ships disabled");
+        // Configure active blight rules inline so test_blight_decay_and_cap() still runs without overlays.
+        auto active = cfg;
+        active.enabled = true;
+        active.corruption_blight_decay_enabled = true;
+        active.corruption_blight_cap = 10.0;
+        active.corruption_blight_clean_grace_seconds = 1800.0;
+        active.corruption_blight_npc_kill_ratio = 0.20;
+        active.corruption_blight_online_decay_per_hour = 0.25;
+        aoc::balance::apply(active);
+        return;
+    }
     aoc::balance::apply(cfg);
 
     check(aoc::balance::enabled(), "shipped config/balance.json is enabled");
@@ -341,29 +382,34 @@ void test_blight_decay_and_cap() {
 
 void test_dynamic_settlement_scaling(const std::filesystem::path& repo) {
     using namespace aoc::live_rates;
+    const auto resolved = resolve_test_config(repo, "dynamic-tuning.json");
     std::vector<std::string> warnings;
     bool missing = false;
-    const auto cfg = DynamicTuningConfig::load(repo / "config" / "dynamic-tuning.json", &warnings, &missing);
+    const auto cfg = DynamicTuningConfig::load(resolved.path, &warnings, &missing);
     check(!missing, "config/dynamic-tuning.json exists");
     check(warnings.empty(), "config/dynamic-tuning.json parses with zero warnings");
 
-    DynamicScaler scaler;
-    scaler.configure(cfg);
+    if (resolved.from_overlay) {
+        DynamicScaler scaler;
+        scaler.configure(cfg);
 
-    auto check_at = [&](double n, double crate_c, double gen, double treas, double build_t, const char* tag) {
-        scaler.set_n_econ(n);
-        scaler.sample_live_online(n, 60.0);
-        const auto snap = scaler.evaluate("2026-11-25T00:00:00Z");
-        check(approx(snap.settlement_crate_credit, crate_c, 0.02), tag);
-        check(approx(snap.settlement_generation, gen, 0.02), tag);
-        check(approx(snap.settlement_treasury, treas, 0.02), tag);
-        check(approx(snap.settlement_build_time, build_t, 0.02), tag);
-    };
-    // The shipped max_boost 1.5 caps crate credit and build time; generation and treasury have no curve (always 1.0).
-    check_at(1.0, 1.5, 1.0, 1.0, 1.0 / 1.5, "N=1 settlement dynamic anchors, capped");
-    check_at(150.0, 1.5, 1.0, 1.0, 1.0 / 1.5, "N=150 settlement dynamic anchors, capped");
-    check_at(1500.0, 1.0, 1.0, 1.0, 1.0, "N=1500 retail settlement anchors");
-    check_at(3000.0, 1.0, 1.0, 1.0, 1.0, "N=3000 retail settlement anchors");
+        auto check_at = [&](double n, double crate_c, double gen, double treas, double build_t, const char* tag) {
+            scaler.set_n_econ(n);
+            scaler.sample_live_online(n, 60.0);
+            const auto snap = scaler.evaluate("2026-11-25T00:00:00Z");
+            check(approx(snap.settlement_crate_credit, crate_c, 0.02), tag);
+            check(approx(snap.settlement_generation, gen, 0.02), tag);
+            check(approx(snap.settlement_treasury, treas, 0.02), tag);
+            check(approx(snap.settlement_build_time, build_t, 0.02), tag);
+        };
+        // The shipped max_boost 1.5 caps crate credit and build time; generation and treasury have no curve (always 1.0).
+        check_at(1.0, 1.5, 1.0, 1.0, 1.0 / 1.5, "N=1 settlement dynamic anchors, capped");
+        check_at(150.0, 1.5, 1.0, 1.0, 1.0 / 1.5, "N=150 settlement dynamic anchors, capped");
+        check_at(1500.0, 1.0, 1.0, 1.0, 1.0, "N=1500 retail settlement anchors");
+        check_at(3000.0, 1.0, 1.0, 1.0, 1.0, "N=3000 retail settlement anchors");
+    } else {
+        check(!cfg.enabled, "standalone core config/dynamic-tuning.json ships disabled");
+    }
 
     // Treasury credit scaler helper.
     clear_dynamic();
@@ -386,7 +432,14 @@ void test_combat_and_caravan_parity(const std::filesystem::path& repo) {
     check(!aoc::world::locks(sleep), "retail fallback: sleep does not lock player when balance disabled");
     check(!aoc::world::locks(guard_break), "retail fallback: guard break stun does not lock when disabled");
 
-    const auto cfg = aoc::balance::BalanceConfig::load(repo / "config" / "balance.json");
+    const auto resolved = resolve_test_config(repo, "balance.json");
+    auto cfg = aoc::balance::BalanceConfig::load(resolved.path);
+    if (!resolved.from_overlay) {
+        cfg.enabled = true;
+        cfg.incapacitated_locks_players = true;
+        cfg.guard_break_stun_enabled = true;
+        cfg.guard_break_stun_effect = "General_Guard_GuardBreak_Stun";
+    }
     aoc::balance::apply(cfg);
     check(aoc::world::locks(sleep), "enabled: Status_Incapacitated locks player abilities");
     check(aoc::world::locks(guard_break), "enabled: General_Guard_GuardBreak_Stun locks player abilities");

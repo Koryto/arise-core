@@ -3956,10 +3956,15 @@ private:
     /// not offered as the body -- a death that was asked before keeps the body it latched. Wants `client_mu_` held. Never throws.
     void settle_player_ashes(ClientState& cs, const std::string& client_key, bool reviving = false, bool body_moved = false);
 
-    /// The death the character lies in costs nothing (`player_ashes_.exempt`, docs/player-death-ashes.md "Deaths that cost nothing"): General_Unstuck's hit and a GM's kill
-    /// (`player.kill`) call it after the health is at nothing and before they settle the death, so its first ask for the ashes finds it exempt. The one way to a death that
+    /// The death the character lies in costs nothing (`player_ashes_.exempt`, docs/player-death-ashes.md "Deaths that cost nothing"): a GM's kill
+    /// (`player.kill`) calls it after the health is at nothing and before settling the death, so its first ask for the ashes finds it exempt. The one way to a death that
     /// leaves the bags alone; a real kill never calls it. Does nothing for a character who is not dead. Wants `client_mu_` held. Never throws.
     void exempt_death_from_ashes(const std::string& client_key);
+
+    /// Marks the character's current General_Unstuck death (`player_ashes_.mark_drop_all_materials`) so 100% of crafting materials drop into the ash pile (0% destroyed,
+    /// 0% kept) while Glint (R3) and corrupted drops (R5) follow normal death rules. Called in `settle_unstuck` after health reaches 0 and before `settle_player_death`.
+    /// Does nothing for a character who is not dead. Wants `client_mu_` held. Never throws.
+    void mark_unstuck_death_for_ashes(const std::string& client_key);
 
     /// General_Unstuck: the press starts its montage and the character is brought to dead -- into the normal death and respawn
     /// flow -- when its hit lands (`settle_unstuck`, kUnstuckHitSeconds later), not at the press; an escape that left combat in
