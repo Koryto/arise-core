@@ -130,6 +130,15 @@ std::optional<aoc::world::EffectUse> with_bound_heal_m(const aoc::world::EffectU
     return bound;
 }
 
+// An entry `instigator` put on with `effect_id` that still stands at `now`: not granted, not removed, not expired,
+// and from `source_zone` where that is not 0 (`EffectEngine::release`, `EffectEngine::standing_effect_from`).
+bool stands_from(const aoc::world::StatusEffect& on, uint64_t effect_id, const std::string& instigator,
+                 std::chrono::steady_clock::time_point now, uint64_t source_zone) {
+    if (on.record != effect_id || on.granted || on.removed || on.instigator != instigator) return false;
+    if (source_zone && on.source_zone != source_zone) return false;
+    return !(on.expires.time_since_epoch().count() && on.expires <= now);
+}
+
 }  // namespace
 
 std::optional<float> player_health_loss(const EffectDamage& one) {
@@ -1534,6 +1543,24 @@ bool EffectEngine::revoke(uint64_t actor, uint64_t effect_id) {
     emptied.moved.clear();
     if (!take_off(actor, emptied)) return false;
     give_back(actor, entry);
+    // Arrow Storm's mastery reaction applies the Tracker, whose own reaction
+    // counts the Tracker itself (GetEffectCount of Weapon_Proc_Arrowstorm_Tracker)
+    // as authorization: while it stands it arms the Buff with no node check.
+    // Revoking the node (or leaving its weapon tree) takes the Tracker off so
+    // it cannot fire or survive a remove-and-repurchase cycle. The damage Buff's
+    // reaction has no skill or tree term in the record, so it keeps its
+    // authored clock.
+    if (const auto* record = records_.find_by_id(effect_id);
+        record && record->name == "Weapon_Proc_ArrowStorm") {
+        const auto view = world_.view(actor);
+        const auto carriers = view ? view->effects : std::vector<aoc::world::StatusEffect>{};
+        const auto now = Clock::now();
+        for (const auto& carrier : carriers) {
+            const auto* child = records_.find_by_id(carrier.record);
+            if (!carrier.granted && child && child->name == "Weapon_Proc_Arrowstorm_Tracker")
+                release(actor, carrier.record, carrier.instigator, now);
+        }
+    }
     return true;
 }
 
@@ -1542,9 +1569,7 @@ bool EffectEngine::release(uint64_t actor, uint64_t effect_id, const std::string
     const auto view = world_.view(actor);
     if (!view) return false;
     for (const auto& on : view->effects) {
-        if (on.record != effect_id || on.granted || on.removed || on.instigator != instigator) continue;
-        if (source_zone && on.source_zone != source_zone) continue;
-        if (on.expires.time_since_epoch().count() && on.expires <= now) continue;
+        if (!stands_from(on, effect_id, instigator, now, source_zone)) continue;
         // A copy: taking it off writes the world this view was read from.
         const auto entry = on;
         return take_off(actor, entry, now);
@@ -1725,6 +1750,16 @@ std::optional<aoc::world::StatusEffect> EffectEngine::standing_effect(uint64_t a
                                                                      Clock::time_point now) const {
     const auto* held = standing(actor, effect_id, now);
     return held ? std::optional<aoc::world::StatusEffect>(*held) : std::nullopt;
+}
+
+std::optional<aoc::world::StatusEffect> EffectEngine::standing_effect_from(
+    uint64_t actor, uint64_t effect_id, const std::string& instigator, Clock::time_point now) const {
+    const auto view = world_.view(actor);
+    if (!view) return std::nullopt;
+    for (const auto& on : view->effects) {
+        if (stands_from(on, effect_id, instigator, now, 0)) return on;
+    }
+    return std::nullopt;
 }
 
 bool EffectEngine::passes(const std::string& requirement, uint64_t actor, Clock::time_point now,
@@ -5283,9 +5318,10 @@ void EffectEngine::react(const std::string& owner_key, uint64_t owner, const aoc
                     }
             }
             // A reaction with `global_proc_limit` 1 answers once: the wand's base
-            // Echo buff has no duration and no remover (Echo_Remove names only the
-            // 2-4 Stack buffs), so its one echo is what ends it (design/effect-records.json,
-            // design/effect-reactions.json Weapon_Ranged_Wand_Proc_Echo_Damage).
+            // Echo buff has no remover (Echo_Remove names only the 2-4 Stack buffs),
+            // so its one echo ends it before its authored 5 s + 2.5 s per duration
+            // pick runs out (design/effect-records.json, design/effect-reactions.json
+            // Weapon_Ranged_Wand_Proc_Echo_Damage).
             if (!explicit_rules && reaction.global_proc_limit == 1 && !landing.empty()) take_off(owner, standing, now);
         }
     }

@@ -477,23 +477,7 @@ int main() {
                     {0, solid, at(9000, 3000, 0, 1, 1, 2)}}}};
         write_collision(shell_file, smeshes, stiles);
         // Write a 4x4-quad secondary cave landscape at (15000, 3000), z = -500 (5 m under flat z=0 landscape).
-        {
-            std::ofstream out(sec_file, std::ios::binary);
-            out.write("AOCSLND1", 8);
-            const uint32_t ver = 1, count = 1, quads = 4, samples = 5;
-            const double origin[3] = {14800.0, 2800.0, -500.0}, scale[3] = {100.0, 100.0, 100.0}, yaw = 0.0;
-            const uint8_t has_holes = 0;
-            out.write(reinterpret_cast<const char*>(&ver), 4);
-            out.write(reinterpret_cast<const char*>(&count), 4);
-            out.write(reinterpret_cast<const char*>(origin), sizeof origin);
-            out.write(reinterpret_cast<const char*>(scale), sizeof scale);
-            out.write(reinterpret_cast<const char*>(&yaw), sizeof yaw);
-            out.write(reinterpret_cast<const char*>(&quads), 4);
-            out.write(reinterpret_cast<const char*>(&samples), 4);
-            out.write(reinterpret_cast<const char*>(&has_holes), 1);
-            const std::vector<uint16_t> h(samples * samples, 32768);
-            out.write(reinterpret_cast<const char*>(h.data()), static_cast<std::streamsize>(h.size() * 2));
-        }
+        aoc::test_files::write_secondary_landscape(sec_file, 14800.0, 2800.0, -500.0, 4);
         const auto c = StructureCollision::load(shell_file);
         const auto terrain = TerrainHeights::load(terrain_file);
         const auto sec = aoc::world::SecondaryLandscapes::load(sec_file);

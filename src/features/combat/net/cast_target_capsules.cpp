@@ -15,18 +15,21 @@ bool same_reference(const protocol::emit::ObjectReference& a,
         && a.randomizer == b.randomizer;
 }
 
-protocol::emit::BunchWriter capsule_export(const protocol::emit::ObjectReference& capsule,
-                                           const protocol::emit::ObjectReference& pawn) {
+// The existing PlayerBody open exports these named default subobjects
+// through NpcEmitter::build_class_payload (the subobject export at
+// npc_emitter.cpp:565): leaf HasPath|NoLoad, no checksum, bare known actor
+// outer NoLoad|HasChecksum (no checksum word without HasPath). No component
+// class or new instance is needed: ACharacter already owns
+// CollisionCylinder, and the character its FloatingText (the name
+// PlayerBody::components() gives a PlayerPawn_C body, player_body.cpp:90).
+protocol::emit::BunchWriter subobject_export(const protocol::emit::ObjectReference& object,
+                                             const protocol::emit::ObjectReference& pawn,
+                                             const char* name) {
     namespace emit = protocol::emit;
-    // The existing PlayerBody open exports this named default subobject
-    // through NpcEmitter::build_class_payload, npc_emitter.cpp:583-592:
-    // leaf HasPath|NoLoad, no checksum, bare known actor outer NoLoad|
-    // HasChecksum (no checksum word without HasPath). No component class
-    // or new instance is needed: ACharacter already owns CollisionCylinder.
     std::vector<emit::ExportEntry> entries;
-    entries.push_back(emit::ExportEntry::subobject({capsule.object_id, capsule.server_id, capsule.randomizer},
+    entries.push_back(emit::ExportEntry::subobject({object.object_id, object.server_id, object.randomizer},
                                                    {pawn.object_id, pawn.server_id, pawn.randomizer},
-                                                   "CollisionCylinder", std::nullopt));
+                                                   name, std::nullopt));
     emit::BunchWriter out;
     emit::PackageMapExporter::write_export_section(out, entries);
     return out;
@@ -36,9 +39,9 @@ protocol::emit::BunchWriter capsule_export(const protocol::emit::ObjectReference
 
 CastTargetCapsules::CastTargetCapsules(ICastTargetCapsuleSink& sink) : sink_(sink) {}
 
-std::optional<protocol::emit::ObjectReference> CastTargetCapsules::own_capsule(
+CastTargetCapsules::LocalCapsule* CastTargetCapsules::local_for(
         const std::string& viewer, const protocol::emit::ObjectReference& pawn) {
-    if (viewer.empty() || pawn.empty()) return std::nullopt;
+    if (viewer.empty() || pawn.empty()) return nullptr;
     auto found = locals_.find(viewer);
     if (found != locals_.end() && !same_reference(found->second.pawn, pawn)) {
         forget(viewer);
@@ -47,23 +50,44 @@ std::optional<protocol::emit::ObjectReference> CastTargetCapsules::own_capsule(
     if (found == locals_.end()) {
         const auto key = "cast-target-capsule:" + viewer;
         const auto id = sink_.allocate_capsule_block(key);
-        if (!id) return std::nullopt;
+        if (!id) return nullptr;
         LocalCapsule local;
         local.pawn = pawn;
         // Retail's self Mend target and instigator share their owner salt
         // (wire fixture cb283618, mend.pcap f1168:1699270/70/4169808564 and
         // 1699246/70/4169808564). The ObjectId is our independent mint.
         local.capsule = {id, pawn.server_id, pawn.randomizer};
+        // The next even id of the same block: a server-minted NetGUID is
+        // even, and the block's ids are this viewer's alone.
+        local.floating_text = {id + 2, pawn.server_id, pawn.randomizer};
         local.allocation_key = key;
         found = locals_.emplace(viewer, std::move(local)).first;
     }
-    auto& local = found->second;
-    if (!local.exported) {
-        if (!sink_.send_capsule_export(viewer, capsule_export(local.capsule, local.pawn)))
+    return &found->second;
+}
+
+std::optional<protocol::emit::ObjectReference> CastTargetCapsules::own_capsule(
+        const std::string& viewer, const protocol::emit::ObjectReference& pawn) {
+    auto* local = local_for(viewer, pawn);
+    if (!local) return std::nullopt;
+    if (!local->exported) {
+        if (!sink_.send_capsule_export(viewer, subobject_export(local->capsule, local->pawn, "CollisionCylinder")))
             return std::nullopt;
-        local.exported = true;
+        local->exported = true;
     }
-    return local.capsule;
+    return local->capsule;
+}
+
+std::optional<protocol::emit::ObjectReference> CastTargetCapsules::own_floating_text(
+        const std::string& viewer, const protocol::emit::ObjectReference& pawn) {
+    auto* local = local_for(viewer, pawn);
+    if (!local) return std::nullopt;
+    if (!local->floating_text_exported) {
+        if (!sink_.send_capsule_export(viewer, subobject_export(local->floating_text, local->pawn, "FloatingText")))
+            return std::nullopt;
+        local->floating_text_exported = true;
+    }
+    return local->floating_text;
 }
 
 std::optional<protocol::emit::ObjectReference> CastTargetCapsules::find_own_capsule(

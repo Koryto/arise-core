@@ -28,15 +28,20 @@ bool LineOfSight::terrain_crosses(const double a[3], const double b[3]) const {
     // At most 10 km of samples: no creature looks farther.
     const int n = std::clamp(static_cast<int>(std::ceil(length / step)), 1, 10000);
     int side = 0, first = 0;
-    bool changed = false;
+    bool changed = false, blocked = false;
+    const auto finish_run = [&] {
+        // Both ends of this intact run under the surface: a cave the landscape is drawn over.
+        if (changed && !(first == -1 && side == -1)) blocked = true;
+        side = first = 0;
+        changed = false;
+    };
     for (int i = 0; i <= n; ++i) {
         const double f = static_cast<double>(i) / n;
         const double x = a[0] + dx * f, y = a[1] + dy * f;
         if (holes_ && holes_->hole(x, y)) {
-            // Inside a painted landscape visibility hole (cave/dungeon mouth, #1940) there is no
-            // main-landscape surface to cross; reset `side` so entering under the intact landscape
-            // roof through the cut-out opening is not flagged as piercing solid ground.
-            side = 0;
+            // A painted visibility hole (cave/dungeon mouth, #1940) ends the intact run.
+            // Its cave exemption must not erase an obstruction in another run.
+            finish_run();
             continue;
         }
         const auto ground = terrain_->ground(x, y);
@@ -50,8 +55,8 @@ bool LineOfSight::terrain_crosses(const double a[3], const double b[3]) const {
         if (side != 0 && s != side) changed = true;
         side = s;
     }
-    // Both ends under the surface: a cave the landscape is drawn over.
-    return changed && !(first == -1 && side == -1);
+    finish_run();
+    return blocked;
 }
 
 LosBlock LineOfSight::segment(const double a[3], const double b[3], StructureCollision::Filter f, uint32_t& mesh) const {

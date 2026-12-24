@@ -142,6 +142,7 @@
 #include "abilities/npc_attack_catalog.h"
 #include "abilities/npc_attack_plan.h"
 #include "abilities/guard_block.h"
+#include "abilities/mount_area_pairs.h"
 #include "abilities/npc_damage.h"
 #include "abilities/pet_kit_stats.h"
 #include "world/npc_stats.h"

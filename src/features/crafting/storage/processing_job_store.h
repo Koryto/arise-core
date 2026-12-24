@@ -119,6 +119,16 @@ public:
     /// base output. Throws on text that is not a bytea or a state that does not decode.
     static std::pair<aoc::protocol::emit::CraftItemState, std::optional<ProcessingJobBase>> decode_state(const std::string& text);
 
+    /// Migration 232 moved GameClock::kEpoch by this many seconds and shifted the `effective_start` column back by it, but
+    /// cannot reach the queue time packed into the `state` bytea (#2097).
+    static constexpr double kReepoch232Shift = 7'200'000.0;
+    /// The queue time a format-2 row's blob should hold when it is still on the pre-232 epoch, else none.
+    /// effective_start is max(queue time, the previous job's end), so the queue time is never later than it, except by
+    /// up to a duration that `!finishjobs` (effective_start moved back by the duration) leaves. A blob queue time more
+    /// than half the shift past effective_start is therefore the old epoch's, and the exact shift restores it.
+    /// `load` saves the result, so the gap is gone and a row is converted once.
+    static std::optional<double> reepoched_queue_time(double queue_time, double effective_start);
+
     explicit ProcessingJobStore(Database& database) : database_(database) {}
 
     /// The character's jobs in queue order. A row that cannot be read (another format, undecodable) is skipped

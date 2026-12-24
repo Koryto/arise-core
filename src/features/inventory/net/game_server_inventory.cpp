@@ -2774,9 +2774,12 @@ bool GameServer::dimensional_bolt_recast(ClientState& cs, const std::string& cli
     const bool behind = recast == aoc::world::BoltRecast::HunterBehindMark;
     const auto* mark = effect_records().find("Summoner_DimensionalBolt");
     const auto carries = [&](const aoc::world::NpcCombatant& body) {
-        return mark && body.alive() && effects().standing_effect(body.actor_guid, mark->id).has_value();
+        // Their own mark only: another Summoner's mark on a creature authorizes nothing for this caster's pet, and
+        // `release` below takes off only the entry this key put on (`compare_source` keeps one per caster).
+        return mark && body.alive()
+            && effects().standing_effect_from(body.actor_guid, mark->id, client_key).has_value();
     };
-    // What its bolt marked: the owner's selection if it carries the mark,
+    // What its bolt marked: the owner's selection if it carries the caster's own mark,
     // else the nearest to the pet that does, inside the teleport hit's reach.
     // A marked player counts as a creature does (`pet_pvp`): `_TeleportTarget`
     // is applicable_targets Enemy, types 0 (design/effect-records.json), and
@@ -3102,7 +3105,22 @@ bool GameServer::perform_pet_kit(ClientState& cs, const std::string& client_key,
     std::optional<aoc::abilities::AbilityTiming> step_timing;
     if (full_timing && step > 0) step_timing = full_timing->for_step(step);
     const auto* timing = step_timing ? &*step_timing : full_timing;
-    const auto foe = selected ? pet_foe_body(cs, client_key, selected) : std::nullopt;
+    // Scan what fires, not `hits`: a hit that never lands must not make the kit one that strikes enemies.
+    auto fire = aoc::world::kit_hits_to_fire(hits, recursed, pet.ranged);
+    if (ability_id == pet.attack_ability) fire = aoc::world::basic_attack_hits(fire, kPetAttackHitKey);
+    auto foe = selected ? pet_foe_body(cs, client_key, selected) : std::nullopt;
+    // #2106: a kit that is not aimed at a mob (Guardian Stomp) is handed the OWNER's selection, which is no mob when
+    // nothing, a party member or the pet itself is selected while the pet fights on. Its swing then named no
+    // target, and the pet stopped fighting and came back. It swings at the mob it is fighting instead, as its
+    // basic swing does. Only for a kit with a hit on enemies: a friendly kit (Heal, Recreate) is still performed
+    // at its friend.
+    if (!foe && pet.orders.target &&
+        std::any_of(fire.begin(), fire.end(), [&](const aoc::world::KitHit& one) {
+            const auto* record = effect_records().hit_by_id(one.id);
+            return record && aoc::world::kit_hit_aim(ability_hits().targeting_of(ability_id, one.key), record->targets) ==
+                                 aoc::world::KitAim::Enemy;
+        }))
+        foe = pet_foe_body(cs, client_key, pet.orders.target);
     const auto* mob = foe ? &*foe : nullptr;
     // It turns to the mob before the kit's forward cone is read (land_pet_hit
     // sweeps from `pet.facing`), and only once the owner's Essence has paid
@@ -3118,8 +3136,6 @@ bool GameServer::perform_pet_kit(ClientState& cs, const std::string& client_key,
     if (!keys) {
         return true;
     }
-    auto fire = aoc::world::kit_hits_to_fire(hits, recursed, pet.ranged);
-    if (ability_id == pet.attack_ability) fire = aoc::world::basic_attack_hits(fire, kPetAttackHitKey);
     const bool amplified = pet.amplify_item && std::chrono::steady_clock::now() < pet.amplified_until;
     // Each lands at its own moment in the montage the pet plays, not at the
     // press (round 24: Recreate healed before its cast was done).

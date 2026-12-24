@@ -415,6 +415,24 @@ struct NpcPlanPhase {
     std::optional<NpcPlanChase> chase;
 };
 
+/// One roll of a spawn grant group (`spawn_grants`, W43): an ApplyEffect task the tree runs behind a Random.
+struct NpcSpawnRoll {
+    uint64_t effect_id = 0;
+    uint32_t stacks = 1;
+    double chance = 1.0;         // the Random's threshold at this class's parameter bag
+};
+
+/// A group of spawn ApplyEffect rolls under one state (docs/creature-ai.md, W43; world/npc_spawn_grants.h): the
+/// skeleton trackers (Black Lung, Spirit of the Undying, Shield Equipped). `ambusher` names a group under the
+/// ambusher branch; `min_level` is the GetCharacterLevel gate, 0 where it has none. `follow_on` is the Enable Black
+/// Lung state: its effect goes on where `follow_needs` stands and `follow_unless` does not.
+struct NpcSpawnGrant {
+    bool ambusher = false;
+    int min_level = 0;
+    std::vector<NpcSpawnRoll> rolls;      // in tree order
+    uint64_t follow_effect = 0, follow_needs = 0, follow_unless = 0;
+};
+
 struct NpcCombatPlan {
     std::string id, tree, container;
     /// A commander kit's numbers (`NpcKitRules`): set only on a plan `abilities::kit_plan` made.
@@ -447,6 +465,8 @@ struct NpcCombatPlan {
     /// home, in that order.
     std::vector<NpcPlanSelfEffect> spawn_effects;
     std::vector<NpcPlanSelfEffect> leash_effects;
+    /// Its tree's spawn ApplyEffect rolls (`spawn_grants`, W43). A malformed block is left out, not the plan.
+    std::vector<NpcSpawnGrant> spawn_grants;
 };
 
 /// The retail constants beside the plans that the server reads.

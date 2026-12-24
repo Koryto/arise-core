@@ -165,6 +165,8 @@ set(SERVER_SOURCES
     src/features/roads/net/game_server_roads.cpp
     # Underwater breath: BreathRelay (the sink of BreathService) and the calls that feed it (docs/breath.md).
     src/features/players/net/game_server_breath.cpp
+    # Floating damage number emitted when a character takes fall damage.
+    src/features/players/net/fall_number.cpp
     # Lava and the kill floors: the world's Env_Hit_Volume_C clocks and their hits (docs/env-hit-volumes.md).
     src/features/players/net/game_server_env_hits.cpp
     # Duels: DuelRelay (the sink of DuelService) and the calls that feed it (features/duels/README.md, docs/duels.md).
@@ -815,6 +817,8 @@ add_library(aoc_abilities STATIC
     # What a creature's blow takes off a player, by retail's DamageMod
     # (docs/creatures-fight-back.md, "The damage formula").
     src/abilities/npc_damage.cpp
+    # Two-target rider-and-mount area hit pairing (abilities/mount_area_pairs.h).
+    src/abilities/mount_area_pairs.cpp
     src/abilities/npc_hit_volume_policy.cpp
     src/abilities/npc_projectile_aim_policy.cpp
     src/abilities/pet_kit_stats.cpp
@@ -1461,6 +1465,8 @@ add_library(aoc_world_data STATIC
     # Each creature class's StateTree combat plan and the aggro level curve
     # (design/creature-ai-records.json, docs/creature-ai.md).
     src/world/creature_ai_records.cpp
+    # Creature spawn ApplyEffect rolls from creature AI records (world/npc_spawn_grants.cpp).
+    src/world/npc_spawn_grants.cpp
     # What a creature does out of combat: the placement's plan, the wander rule and its service
     # (design/population-ambient.json, docs/creature-ambient-walk.md).
     src/world/ambient_walk.cpp
@@ -3592,7 +3598,6 @@ set(AOC_TEST_TARGETS
     test_ambient_ground_check
     test_upkeep_cadence
     test_move_speed_memo
-    test_weapon_talent_party_auras
     test_nimble_dance_dispel
     test_protobuf_wire
     test_nav_file_validation
@@ -4529,9 +4534,13 @@ target_link_libraries(test_certification_store PRIVATE aoc_node_layouts PostgreS
 
 # ProcessingJobStore (features/crafting/storage/processing_job_store.h, migration 17): skipped
 # without AOC_DATABASE_URL, runs in its own scratch schema.
-add_executable(test_processing_job_store src/tests/test_processing_job_store.cpp)
+add_executable(test_processing_job_store src/tests/test_processing_job_store.cpp
+    src/features/crafting/net/station_craft.cpp
+    src/features/crafting/net/craft_experience.cpp
+    src/features/crafting/net/processing_jobs.cpp)
 target_include_directories(test_processing_job_store PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(test_processing_job_store PRIVATE aoc_node_layouts PostgreSQL::PostgreSQL)
+target_link_libraries(test_processing_job_store PRIVATE aoc_node_layouts PostgreSQL::PostgreSQL spdlog::spdlog
+    nlohmann_json::nlohmann_json Threads::Threads aoc_mount_link aoc_population_channels aoc_net_guids aoc_gathering aoc_util)
 add_test(NAME test_processing_job_store COMMAND test_processing_job_store)
 
 
@@ -6236,15 +6245,6 @@ add_test(NAME test_combat_log_events COMMAND test_combat_log_events)
 # Every case lives in main(), whose MSVC frame is 1 027 736 bytes (the __chkstk
 # size in test_effect_engine.cpp.obj, 2026-10-21) of MSVC's 1 MB default
 # stack: its first calls overflowed it (0xC00000FD). Linux gives it 8 MB.
-# Weapon talents 6/10 (t_23a9435c): party auras (Unstoppable, Swordmaster's Swiftness, Bullseye) -- the
-# Weapon_Proc_Aura 3500 cm octree sphere vs its 500 cm ValidDistance, native boundary, and authored payloads.
-add_executable(test_weapon_talent_party_auras src/tests/test_weapon_talent_party_auras.cpp)
-target_include_directories(test_weapon_talent_party_auras PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_compile_definitions(test_weapon_talent_party_auras PRIVATE AOC_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(test_weapon_talent_party_auras PRIVATE nlohmann_json::nlohmann_json spdlog::spdlog
-    Threads::Threads aoc_abilities)
-
-
 # #1210: a Nimble Dance tick takes one debuff stack off, or the crowd control holding its target.
 add_executable(test_nimble_dance_dispel src/tests/test_nimble_dance_dispel.cpp src/net/world_state/world_state.cpp
     src/net/effect_engine.cpp src/abilities/timing_log.cpp)

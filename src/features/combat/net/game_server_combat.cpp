@@ -40,6 +40,7 @@
 #include "features/combat/data/tank_wall_interception.h"
 #include "features/combat/data/instigator_hit_mod_terms.h"
 #include "features/combat/data/zone_actor_receipt.h"
+#include "features/players/net/fall_number.h"
 #include "features/combat/net/effect_instance.h"
 #include "features/combat/net/friendly_heal_chain.h"
 #include "features/combat/net/friendly_target_order.h"
@@ -10730,8 +10731,39 @@ void GameServer::land_fall(ClientState& client, const std::string& key, const ao
                  price.max_health > 0 ? 100.0 * price.value / price.max_health : 0.0, price.max_health, price.value,
                  absorbed, lost, after ? after->health.current : 0.0f);
     note_blow(name, absorbed, lost, "the fall", aoc::world::kFallDamageFormula);
+    // The number over the pawn. Retail's TakeDamage lands the price as a hit of its own -- the hit GameStatProfile
+    // names for native damage, with the fallen character as Instigator and as the struck -- so the client hears of a
+    // fall as of any blow, by a ClientHitConfirmation, and draws its number from that (players/net/fall_number.h;
+    // docs/fall-damage.md, "The fall as a hit"). Before the health is replicated, as a blow's is (`land_on_player`).
+    try {
+        namespace emit = aoc::protocol::emit;
+        const auto hit = aoc::players::fall_hit(
+            emit::HitConfirmationCodec::instance_id(static_cast<uint32_t>(++hit_instance_counter_)),
+            player_guid(allocate_player_block(key).pawn), client.position_current.value_or(aoc::net::CharacterPosition{}),
+            price.value, lost, after && after->dead, client.pvp_force_flag);
+        if (!send_controller_rpc(client, client.addr, key, emit::HitConfirmationCodec::kFieldIndex,
+                                 emit::HitConfirmationCodec::batch({hit})))
+            spdlog::warn("[Fall] The hit confirmation for {}'s fall could not be sent", name);
+        else
+            spdlog::info("[Fall] {}'s fall confirmed as the hit {:#x}: {:.1f} priced, {:.1f} off health, flags {:#04x} "
+                         "(inst {:#x})",
+                         name, hit.hit_record, price.value, lost, hit.target.flags, hit.instance);
+    } catch (const std::exception& ex) {
+        spdlog::warn("[Fall] Hit confirmation not built: {}", ex.what());
+    }
     replicate_character_state(client, client.addr, key);
     replicate_shields(client, client.addr, key);
+    // The older floating text, which retail's ApplyFallDamage sends as well, truncated and at most once per 0.1 s:
+    // ClientDisplayFloatingTextWidget on the pawn's FloatingText (players/net/fall_number.h). The pawn's open names
+    // no FloatingText, so it is exported beside the capsule first. Client CL439850 draws nothing for it.
+    if (const auto number = aoc::players::fall_number(price.value, std::chrono::steady_clock::now(), client.fall_number_at)) {
+        if (const auto component = cast_target_capsules_.own_floating_text(key, pawn_reference(key))) {
+            const auto text = aoc::players::fall_floating_text(
+                {component->object_id, component->server_id, component->randomizer}, *number);
+            send_controller_rpc(client, client.addr, key, aoc::protocol::emit::FloatingTextCodec::kFieldIndex,
+                                aoc::protocol::emit::FloatingTextCodec::display(text));
+        }
+    }
     // Harm ends a harvest in progress, as a blow does (`land_on_player`).
     interrupt_gathering(client, client.addr, key, "fell");
     if (after && after->dead) spdlog::info("[Combat] {} dies from the fall", name);

@@ -1,4 +1,6 @@
 // Out-of-line GameServer members split from npc_attacks.inl (#35 phase B).
+#include <algorithm>
+#include <random>
 #include "net/game_server/game_server.h"   // first: winsock order on Windows
 #include "config/dev_settings.h"
 #include "features/combat/data/brace_redirect.h"
@@ -22,6 +24,10 @@
 #include "features/combat/data/npc_silence_policy.h"
 #include "world/npc_perception.h"
 #include "world/lingering_zone_placement.h"
+#include "world/npc_spawn_grants.h"
+#include "util/random_hex.h"
+
+#include <algorithm>
 
 namespace {
 /// #1790 ("auto-attacks pull mobs through floors"): one line, under a tag Loki keeps, when a creature takes hate from
@@ -259,6 +265,28 @@ void GameServer::apply_npc_spawn_effects(uint64_t actor) {
     for (const auto& entry : npc->monster_definition->intelligence.on_spawn_effects)
         hold_npc_self_effect(actor, {entry.effect_id, {}, static_cast<int>(std::max<uint32_t>(1, entry.stacks)), false},
                              {});
+    // The tree's own spawn ApplyEffect rolls (W43, `NpcCombatPlan::spawn_grants`): seeded by the actor and its spawn
+    // count, so a spawn's draws are fixed. An effect already held is not granted again (and does not move the later
+    // draws). Not behind AOC_TREE_SELF_EFFECTS_OFF: that switch is for W37/W42's `spawn_effects` below.
+    if (const auto* plan = creature_ai_records().plan_for(npc->monster_definition->inheritance);
+        plan && !plan->spawn_grants.empty()) {
+        const int level = std::max(1, npc->level);
+        const auto count_it = npc_spawn_counts_.find(actor);
+        // splitmix64's finalizer: adjacent actors and counts do not correlate.
+        const uint64_t seed = aoc::util::splitmix64(
+            actor + (count_it == npc_spawn_counts_.end() ? 0 : static_cast<uint64_t>(count_it->second)) *
+                        0x9E3779B97F4A7C15ull);
+        std::mt19937 rng(static_cast<uint32_t>(seed ^ (seed >> 32)));
+        std::uniform_real_distribution<double> unit(0.0, 1.0);
+        const auto holds = [&](uint64_t id) {
+            const auto* now_npc = npc_combat_.find(actor);
+            return now_npc && std::any_of(now_npc->status.effects.begin(), now_npc->status.effects.end(),
+                                          [&](const auto& e) { return e.record == id; });
+        };
+        for (const auto& granted : aoc::world::roll_spawn_grants(*plan, level, [&] { return unit(rng); }, holds))
+            hold_npc_self_effect(
+                actor, {granted.effect_id, {}, static_cast<int>(std::max<uint32_t>(1, granted.stacks)), false}, {});
+    }
     // StateTree spawn effects (W37/W42, `NpcCombatPlan::spawn_effects`): Skla'Risha's 9-stack Caliche Carapace, etc.
     if (aoc::config::dev_settings::flag("AOC_TREE_SELF_EFFECTS_OFF")) return;
     if (const auto* plan = npc_plan(*npc))
@@ -1891,6 +1919,10 @@ void GameServer::npc_scan_candidates(const std::vector<aoc::world::Contender>& w
 void GameServer::tick_npc_attacks() {
     if (npc_attacks().empty()) return;
     const auto now = std::chrono::steady_clock::now();
+    // A pair armed by a landing whose delivery threw (TickStageGuard lets the
+    // server go on) was never flushed. Left standing, it would swallow that
+    // rider's next confirmation, so no pair outlives its tick.
+    area_pairs_.clear();
     // The line-of-sight cache's sweep and its line (npc_sight.inl).
     tick_npc_sight(now);
     // Creatures a knockback launched straight up come back down (`knock_back_struck`).
@@ -3103,12 +3135,22 @@ void GameServer::tick_npc_attacks() {
                 }
                 size_t this_firing = 0;
                 if (by_volume(landing)) {
+                    std::vector<std::string> reached;
                     const bool inside = aimed && in_volume(landing, *aimed);
+                    if (inside) reached.push_back(aimed->key);
+                    if (ai.attacks.multi_target)
+                        for (const auto* other : bystanders())
+                            if (in_volume(landing, *other)) reached.push_back(other->key);
+                    // A landing that deals no damage puts nothing on the mount, so
+                    // it pairs no one and the rider's confirmation is not held.
+                    if (!landing.deals_damage()) reached.clear();
+                    arm_area_pair(reached);
                     if (inside && caps_allow(landing, aimed->key, this_firing)) deliver(index, *aimed, this_firing);
                     if (ai.attacks.multi_target)
                         for (const auto* other : bystanders())
                             if (in_volume(landing, *other) && caps_allow(landing, other->key, this_firing))
                                 deliver(index, *other, this_firing);
+                    flush_area_pair(*npc);
                     if (aimed && !inside)
                         spdlog::info("[Combat] {}'s {} misses {}: not in its {} volume when landing {} of {}"
                                      " fell", npc->id, swing.ability, struck, landing.targeting_record,
@@ -3193,10 +3235,20 @@ void GameServer::tick_npc_attacks() {
                     const double norm_t = span_s > 1e-6
                         ? std::clamp(std::chrono::duration<double>(now - open->opens).count() / span_s, 0.0, 1.0)
                         : 1.0;
+                    std::vector<std::string> reached;
+                    if (aimed && in_volume(landing, *aimed, norm_t)) reached.push_back(aimed->key);
+                    if (ai.attacks.multi_target)
+                        for (const auto* other : bystanders())
+                            if (in_volume(landing, *other, norm_t)) reached.push_back(other->key);
+                    // A landing that deals no damage puts nothing on the mount, so
+                    // it pairs no one and the rider's confirmation is not held.
+                    if (!landing.deals_damage()) reached.clear();
+                    arm_area_pair(reached);
                     if (aimed && in_volume(landing, *aimed, norm_t)) strike(*aimed);
                     if (ai.attacks.multi_target)
                         for (const auto* other : bystanders())
                             if (in_volume(landing, *other, norm_t)) strike(*other);
+                    flush_area_pair(*npc);
                 } else if (aimed && lands_on_aimed(landing, *aimed)) {
                     strike(*aimed);
                 }
@@ -5899,11 +5951,27 @@ void GameServer::land_npc_attack_on_mount(aoc::world::NpcCombatant& npc, const a
         spdlog::info("[Mount] {} misses {}'s {} with {}", npc.id, owner_key, cs.active_mount->name, swing.ability);
         return;
     }
-    land_blow_on_mount(cs, owner_key, npc, blow.amount, swing.ability,
+    const auto mount_actor = cs.active_mount->actor;
+    const auto mount_where = where;
+    const auto receipt =
+        land_blow_on_mount(cs, owner_key, npc, blow.amount, swing.ability,
                        fmt::format("lands {} of {}{}", landing_index + 1, swing.landings.size(),
                                    blow.roll.crit ? ", crit" : ""),
                        {aoc::protocol::emit::AbilityComponentCodec::kAbilityTypeId,
                         swing.ability_id, landing.hit_id, landing.damage_id}, blow.magical);
+    // A volume landing that also struck this rider holds the mount's half
+    // and sends one confirmation for both (flush_area_pair). A mount struck
+    // alone does not emit a separate one-target confirmation.
+    if (receipt && receipt->requested_damage > 0 && area_pairs_.armed(owner_key)) {
+        aoc::protocol::emit::HitTarget struck;
+        struck.component = aoc::net::MountLayout::at(mount_actor, aoc::net::MountLayout::kCapsule);
+        struck.x_cm = mount_where[0];
+        struck.y_cm = mount_where[1];
+        struck.z_cm = mount_where[2];
+        aoc::abilities::npc_hit_target(struck, blow.roll, receipt->would_kill, landing.damage_id,
+                                       receipt->requested_damage, receipt->health_damage);
+        area_pairs_.hold_mount(owner_key, std::move(struck));
+    }
 }
 
 
@@ -7018,47 +7086,113 @@ void GameServer::confirm_npc_hit(ClientState& cs, const sockaddr_in& addr, const
     std::vector<emit::HitInstance> hits{instance};
     if (carried) hits.push_back(*carried);
     if (reaction) hits.push_back(*reaction);
+    // A volume landing that also reaches this rider's mount holds the
+    // confirmation and sends one two-target blob after the mount lands
+    // (flush_area_pair). A rider whose pair does not form, or who is
+    // missed, gets the same bytes as on foot, at the flush: after this
+    // landing's own effects and health sends, not before them.
+    if (area_pairs_.hold_rider(client_key, hits)) return;
+    // The send, the bot/warn split and the watcher rename live in one
+    // function. A later fix to the creature confirmation must not have to
+    // be made twice, once for a rider on foot and once for a mounted one.
+    send_npc_confirmations(cs, addr, client_key, npc, std::move(hits));
+}
+
+void GameServer::arm_area_pair(const std::vector<std::string>& keys) {
+    area_pairs_.arm(keys, [this](const std::string& owner) {
+        const auto* rider = clients_.find(owner);
+        return rider && rider->active_mount && rider->active_mount->ridden;
+    });
+}
+
+void GameServer::send_npc_confirmations(ClientState& cs, const sockaddr_in& addr, const std::string& client_key,
+                                        const aoc::world::NpcCombatant& npc,
+                                        std::vector<aoc::protocol::emit::HitInstance> hits) {
+    namespace emit = aoc::protocol::emit;
+    if (hits.empty()) return;
     try {
         const auto payload = emit::HitConfirmationCodec::batch(hits);
-        if (!send_controller_rpc(cs, addr, client_key,
-                                 emit::HitConfirmationCodec::kFieldIndex, payload)) {
+        if (!send_controller_rpc(cs, addr, client_key, emit::HitConfirmationCodec::kFieldIndex, payload)) {
+            // A bot whose controller RPC cannot be sent is debug on foot
+            // (confirm_npc_hit). The held path is the one a mounted bot
+            // takes, so it must not promote that to warn.
             if (cs.bot)
                 spdlog::debug("[Combat] The hit confirmation for {}'s swing could not be sent", npc.id);
             else
                 spdlog::warn("[Combat] The hit confirmation for {}'s swing could not be sent", npc.id);
-        }
-        else
-            // Debug, not info: `land_npc_attack` has already said what
-            // the blow did, and a creature swings about twice a second.
-            // The ids are here because one of them being zero looks
-            // exactly like a format problem from the client's end.
+        } else {
+            // Same fields as the unmounted send. A zero record looks like a
+            // codec fault from the client's end, and this is the path whose
+            // number the mount defect is about.
+            const auto* reported = &hits.front();
+            for (const auto& one : hits)
+                if (!one.target.stat_mods.empty()) { reported = &one; break; }
+            const auto& mods = reported->target.stat_mods;
+            const double computed = mods.empty() ? 0.0 : static_cast<double>(mods.front().value);
+            const double taken = mods.empty() ? 0.0 : static_cast<double>(mods.front().effective);
+            const bool blocked = (reported->target.flags & emit::kHitBlock) != 0;
+            // A reaction is a hit that is neither the ability's own nor the
+            // one carrying the damage. That is Guard's self-hit, and it is
+            // what the unmounted log used to name.
+            const bool reaction = std::any_of(hits.begin(), hits.end(), [&](const auto& one) {
+                return &one != reported && &one != &hits.front() && one.target.stat_mods.empty();
+            });
             spdlog::debug("[Combat] Hit confirmation from {} sent: {:.3f} computed, {:.3f} taken"
-                          " on record {:#x} (stat {:#x}), flags {:#04x}{}{}", npc.id, computed, taken,
-                          carried ? carried->hit_record : instance.hit_record, landing.damage_id,
-                          carried ? carried->target.flags : instance.target.flags,
-                          carried ? fmt::format(", behind its own hit {:#x}", instance.hit_record)
-                                  : std::string(),
-                          guarded ? (reaction ? ", blocked, with Guard's reaction" : ", blocked") : "");
+                          " on record {:#x} (stat {:#x}), flags {:#04x}, {} target(s){}{}",
+                          npc.id, computed, taken, reported->hit_record,
+                          mods.empty() ? 0 : mods.front().record, reported->target.flags,
+                          1 + hits.front().additional_targets.size(),
+                          reported == &hits.front()
+                              ? std::string()
+                              : fmt::format(", behind its own hit {:#x}", hits.front().hit_record),
+                          blocked ? (reaction ? ", blocked, with Guard's reaction" : ", blocked") : "");
+        }
     } catch (const std::exception& ex) {
         spdlog::warn("[Combat] A creature's hit confirmation was not built: {}", ex.what());
         return;
     }
-    // The other players who see the creature and this player's body see the
-    // number too: the same confirmations with the struck renamed to the
-    // body they are shown (`RemotePlayers::body_of`), since this
-    // connection's own pawn guid is nothing on theirs.
+    // Watchers were shown the rider's body, not the mount. A viewer with the
+    // body open and no mount view (ensure_mount_view returns None when no
+    // channel is free) must not be handed the mount capsule. They get the
+    // rider target only, as today's one-target confirmation does.
     if (const auto* body = remote_players_.body_of(cs.char_id)) {
-        const auto own = instance.target.component;
-        const auto is_own = [&own](const emit::FIntrepidNetworkGUID& g) {
-            return g.ObjectId == own.ObjectId && g.ServerId == own.ServerId && g.Randomizer == own.Randomizer;
+        const auto rider = player_guid(allocate_player_block(client_key).pawn);
+        const auto is_rider = [&](const emit::FIntrepidNetworkGUID& guid) {
+            return guid.ObjectId == rider.ObjectId && guid.ServerId == rider.ServerId &&
+                   guid.Randomizer == rider.Randomizer;
         };
         auto shown = hits;
-        for (auto& hit : shown) {
-            if (is_own(hit.target.component)) hit.target.component = *body;
-            for (auto& mod : hit.target.hit_mods)
-                if (is_own(mod.owner)) mod.owner = *body;
-        }
-        tell_hit_watchers(client_key, npc, shown, npc.id, body->ObjectId);
+        shown.erase(std::remove_if(shown.begin(), shown.end(), [&](emit::HitInstance& hit) {
+            std::optional<emit::HitTarget> rider_target;
+            if (is_rider(hit.target.component))
+                rider_target = hit.target;
+            else {
+                for (const auto& extra : hit.additional_targets)
+                    if (is_rider(extra.component)) {
+                        rider_target = extra;
+                        break;
+                    }
+            }
+            if (!rider_target) return true;
+            rider_target->component = *body;
+            for (auto& mod : rider_target->hit_mods)
+                if (is_rider(mod.owner)) mod.owner = *body;
+            hit.target = std::move(*rider_target);
+            hit.additional_targets.clear();
+            return false;
+        }), shown.end());
+        if (!shown.empty()) tell_hit_watchers(client_key, npc, shown, npc.id, body->ObjectId);
+    }
+}
+
+void GameServer::flush_area_pair(const aoc::world::NpcCombatant& npc) {
+    // What is held, with the mount attached where it belongs, is MountAreaPairs's; the send is ours.
+    for (auto& pair : area_pairs_.take(npc.x, npc.y, npc.z)) {
+        auto* client = clients_.find(pair.rider);
+        if (!client) continue;
+        if (pair.with_mount)
+            spdlog::info("[NPC] {} confirms an area hit on {} and their mount", npc.id, pair.rider);
+        send_npc_confirmations(*client, client->addr, pair.rider, npc, std::move(pair.hits));
     }
 }
 

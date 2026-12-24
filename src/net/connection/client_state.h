@@ -2135,6 +2135,9 @@ struct ClientState {
     // next landing's sheet carries the effect and the FallDamage formula prices it at nothing (`land_fall`); a landing
     // spends it, and it lapses on its own at the time given (world/fall_damage.h kFallDamageImmuneHoldSeconds).
     std::optional<std::chrono::steady_clock::time_point> fall_immune_until;
+    // Timestamp of the last fall floating-text widget emitted over the pawn (`land_fall`,
+    // throttled to at most once per 0.1 s). Reset with a new session below.
+    std::optional<std::chrono::steady_clock::time_point> fall_number_at;
     // What this connection is held to: its call and chat budgets and the movement judge's last accepted place
     // (features/anticheat/data/rules.h, docs/anticheat.md). Reset with a new session below.
     aoc::anticheat::ConnectionGuard anticheat;
@@ -3198,6 +3201,7 @@ struct ClientState {
         fall = {};
         breath = {};
         fall_immune_until.reset();
+        fall_number_at.reset();
         // Nor is anybody sitting: the rest was the old character's.
         resting_ability = 0;
         resting_at = {};

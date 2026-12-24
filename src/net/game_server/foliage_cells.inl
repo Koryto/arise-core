@@ -409,7 +409,8 @@ void ensure_foliage_cell_grid(double radius) {
 }
 
 // The cells within `radius` of (x, y) by `foliage_cell_distance_cm`, and perhaps a few more, in actor order -- the
-// order a walk over `foliage_cell_actors_` meets them, so the per-tick open budget goes to the same cells it did.
+// order a walk over `foliage_cell_actors_` meets them. `tick_foliage_cells` orders its own list nearest first
+// (`order_foliage_opens_nearest_first`) before it spends the per-tick open budget.
 // The grid's cell is the radius plus the widest cell's half extent: a cell in range has its centre no more than that
 // from the player on either axis, so in the 3 x 3 cells around them. Until 2026-10-17 every connection walked all
 // 3 886 cells every population tick.
@@ -625,6 +626,11 @@ void tick_foliage_cells() {
             if (view != cs.foliage_views.end() && (mode == FoliageReopenMode::NoDormancy || !view->second.dirty)) continue;
             openable[i].push_back(actor);
         }
+        // Nearest first (foliage_cells.h): Pass 2's open budget goes to the cell the player stands in, then the ones
+        // nearest it -- the first tick after a login or a teleport included.
+        aoc::world::order_foliage_opens_nearest_first(openable[i], [&](uint64_t actor) {
+            return aoc::world::foliage_cell_distance_cm(foliage_cell_actors_.at(actor).cell, px, py);
+        });
     };
     if (tick_workers_)
         tick_workers_->run(serving.size(), ask);

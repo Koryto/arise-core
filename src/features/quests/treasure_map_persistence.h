@@ -5,12 +5,15 @@
 #include "storage/postgres/loot_pile_store.h"
 #include "world/treasure_maps.h"
 
+#include <array>
 #include <exception>
 #include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+namespace aoc::world { class WorldGround; }
 
 namespace aoc::features::quests {
 
@@ -66,9 +69,26 @@ TreasurePersistenceResult decide_reconciliation(
     const std::optional<world::TreasureOwnedItem>& map, const std::optional<world::TreasureOwnedItem>& kit,
     std::span<const world::StoryQuestInstance> journal, std::span<const world::TreasureOwnedItem> owned,
     bool exact_pile_exists, const world::StoryQuestCatalog& catalog);
-// Validates identity/owner/position and any remaining (possibly partially looted) contents.
+// Validates identity/owner/position and any remaining (possibly partially looted) contents. The pile stands at the socket's x and y and
+// at `pile_z_cm`, the ground the dig put it on (`pile_ground_z`). A plain number, like the dig's own, so no caller validates against the
+// socket's z by leaving it out.
 void validate_live_pile(const storage::pg::LootPileRow& row, const std::string& owner,
-                        const world::StoryQuestInstance& final);
+                        const world::StoryQuestInstance& final, double pile_z_cm);
+// The z a dug-up pile lies at: the floor under the hunt's socket, found as a creature's spawn point finds its floor (WorldGround::settle
+// with the spawn's reach: down onto the first floor within 37 m, up to 7 m out of a solid or the ground the socket is buried in), but
+// never a structure floor under the drawn landscape: within 30 m of it (the largest MinItemUseDistance: dug from the ground) a socket
+// buried deeper than the 7 m rise (nothing settles) and a structure's top sunk in the ground (a rock; a cellar,
+// WorldGround::under_landscape's band and past it) put the pile on the landscape over the socket (WorldGround::landscape_z), not under
+// the ground it was dug out of (or the top of a structure poking above the landscape, if that is within 30 m over it). Kept
+// as they are: a settled terrain floor (a secondary cave landscape), a socket more than 30 m under the landscape (dug from underground),
+// and anything over a visibility hole (verra-holes: no landscape is drawn). So the pile lies on the
+// landscape or on a floor over it, not at the socket's own z ("A dug-up treasure pile floats in the air", docs/open-defects.md). The
+// socket's z when no floor answers there and none of those lifts it (no ground data, a hole, deeper than 30 m, nothing within reach).
+// x and y stay the socket's.
+double pile_ground_z(const world::WorldGround& ground, const std::array<double, 3>& socket_cm);
+/// How far under the landscape a socket is still a dig from the ground: the largest min_item_use_distance_cm in design/story-quests.json
+/// (pinned against the catalog in test_treasure_map_persistence). Deeper, `pile_ground_z` keeps the socket's z.
+inline constexpr double kBuriedLiftMaxCm = 3000.0;
 double remaining_lifetime(const world::StoryQuestInstance& final, double synced_now);
 } // namespace treasure_persistence
 
@@ -82,22 +102,24 @@ public:
                            const items::ItemDefinitionCatalog& definitions);
     TreasurePersistenceResult commit_accept(const std::string& owner, const world::StoryQuestInstance& bound_candidate,
                                             const world::TreasureOwnedItem& expected_map);
-    TreasurePersistenceResult commit_dig(const std::string& owner, const world::TreasureDigPlan& plan);
+    // `pile_z_cm`: the z the dig's pile is written and read back at (`treasure_persistence::pile_ground_z`). A plain number, so no dig
+    // path writes the socket's z by leaving it out. A reconcile of a dig must be given its commit's z.
+    TreasurePersistenceResult commit_dig(const std::string& owner, const world::TreasureDigPlan& plan, double pile_z_cm);
     TreasurePersistenceResult commit_abandon(const std::string& owner, const world::TreasureAbandonPlan& plan);
     TreasurePersistenceResult reconcile_accept(const std::string& owner, const world::StoryQuestInstance& bound_candidate,
                                                const world::TreasureOwnedItem& expected_map);
-    TreasurePersistenceResult reconcile_dig(const std::string& owner, const world::TreasureDigPlan& plan);
+    TreasurePersistenceResult reconcile_dig(const std::string& owner, const world::TreasureDigPlan& plan, double pile_z_cm);
     TreasurePersistenceResult reconcile_abandon(const std::string& owner, const world::TreasureAbandonPlan& plan);
 
 private:
     TreasurePersistenceResult commit(const std::string& owner, treasure_persistence::Operation operation,
                                      const world::StoryQuestInstance& final, const std::optional<world::TreasureOwnedItem>& map,
-                                     const std::optional<world::TreasureOwnedItem>& kit);
+                                     const std::optional<world::TreasureOwnedItem>& kit, std::optional<double> pile_z_cm);
     TreasurePersistenceResult reconcile(const std::string& owner, treasure_persistence::Operation operation,
                                         const world::StoryQuestInstance& final, const std::optional<world::TreasureOwnedItem>& map,
-                                        const std::optional<world::TreasureOwnedItem>& kit);
+                                        const std::optional<world::TreasureOwnedItem>& kit, std::optional<double> pile_z_cm);
     std::optional<storage::pg::LootPileRow> live_pile(const std::string& owner,
-                                                     const world::StoryQuestInstance& final);
+                                                     const world::StoryQuestInstance& final, double pile_z_cm);
     storage::pg::Database& database_;
     items::PostgresInventoryRepository& inventory_;
     const world::StoryQuestCatalog& story_catalog_;

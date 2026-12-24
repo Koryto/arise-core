@@ -33,6 +33,13 @@ public:
         const std::string& viewer, const protocol::emit::ObjectReference& pawn);
     // Read-only lookup of a viewer's already-exported capsule without allocating or sending exports.
     std::optional<protocol::emit::ObjectReference> find_own_capsule(const std::string& viewer) const;
+    // The possessed pawn's `FloatingText` (ABaseCharacter::FloatingText), the
+    // component `ClientDisplayFloatingTextWidget` names. The pawn's open
+    // carries none (PlayerNetGuidBlock is held to the captured bytes), so it
+    // is exported here the way the capsule is: once per viewer and pawn, the
+    // next even ObjectId of the capsule's block, the pawn's owner salt.
+    std::optional<protocol::emit::ObjectReference> own_floating_text(
+        const std::string& viewer, const protocol::emit::ObjectReference& pawn);
     // Real connection retirement releases its allocator mapping. A pawn
     // change also retires the old mapping before it reserves another one.
     void forget(const std::string& viewer);
@@ -42,9 +49,16 @@ private:
     struct LocalCapsule {
         protocol::emit::ObjectReference pawn;
         protocol::emit::ObjectReference capsule;
+        protocol::emit::ObjectReference floating_text;
         std::string allocation_key;
         bool exported = false;
+        bool floating_text_exported = false;
     };
+
+    // The viewer's entry for this pawn, reserving its block on first use; a
+    // different pawn retires the old entry first. Null when nothing could be
+    // reserved.
+    LocalCapsule* local_for(const std::string& viewer, const protocol::emit::ObjectReference& pawn);
 
     ICastTargetCapsuleSink& sink_;
     std::map<std::string, LocalCapsule> locals_;

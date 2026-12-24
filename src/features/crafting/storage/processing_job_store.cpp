@@ -5,6 +5,7 @@
 #include <spdlog/spdlog.h>
 
 #include <cstdio>
+#include <optional>
 #include <stdexcept>
 #include <tuple>
 
@@ -63,6 +64,11 @@ std::pair<CraftItemState, std::optional<ProcessingJobBase>> ProcessingJobStore::
     return out;
 }
 
+std::optional<double> ProcessingJobStore::reepoched_queue_time(double queue_time, double effective_start) {
+    if (queue_time - effective_start <= kReepoch232Shift / 2) return std::nullopt;
+    return queue_time - kReepoch232Shift;
+}
+
 std::vector<ProcessingJobRecord> ProcessingJobStore::load(const std::string& character_id) {
     auto session = database_.session();
     // Migration 167: craft.processing_jobs_of, the character's rows by seq, in the columns read below.
@@ -80,10 +86,12 @@ std::vector<ProcessingJobRecord> ProcessingJobStore::load(const std::string& cha
             job.seq = rows.integer(row, 1);
             job.effective_start = rows.real(row, 2);
             std::tie(job.state, job.base) = decode_state(rows.text(row, 3));
+            bool taken_read = true;
             try {
                 job.taken = decode_taken(rows.text(row, 6));
             } catch (const std::exception& ex) {
                 // The job itself is whole: it stays claimable, only an orphan refund has nothing to give back.
+                taken_read = false;
                 spdlog::error("[ProcessingJobStore] job {} of {}: its taken materials are unreadable, kept without them: {}",
                               rows.text(row, 5), character_id, ex.what());
             }
@@ -91,6 +99,20 @@ std::vector<ProcessingJobRecord> ProcessingJobStore::load(const std::string& cha
                 // effective_start was converted by migration 19; the blob's start_time is converted here, once.
                 job.state.start_time = aoc::world::GameClock::from_unix(job.state.start_time);
                 save(job);
+            } else if (const auto queued = reepoched_queue_time(job.state.start_time, job.effective_start)) {
+                // A format-2 row written before the 2026-12-20 re-epoch: migration 232 moved the effective_start column
+                // but cannot reach this bit-packed blob, so its queue time is still on the old epoch (#2097).
+                job.state.start_time = *queued;
+                // Converted in memory either way. Saved only when `taken` was read (a save would write it back empty) and
+                // without losing the job to a failed write: the conversion is repeatable, so the next load tries again.
+                if (taken_read) {
+                    try {
+                        save(job);
+                    } catch (const std::exception& ex) {
+                        spdlog::error("[ProcessingJobStore] job {} of {}: its converted queue time was not saved: {}",
+                                      rows.text(row, 5), character_id, ex.what());
+                    }
+                }
             }
         } catch (const std::exception& ex) {
             // Not deleted: the row stays in the table for an operator (and a later server that reads it).

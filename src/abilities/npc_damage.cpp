@@ -210,6 +210,26 @@ protocol::emit::HitInstance npc_on_npc_hit(uint64_t instance, uint64_t hit_recor
     return hit;
 }
 
+protocol::emit::HitInstance npc_area_hit(protocol::emit::HitInstance primary, protocol::emit::HitTarget second,
+                                         double from_x, double from_y, double from_z) {
+    const auto missed = [](const protocol::emit::HitTarget& target) {
+        return (target.flags & protocol::emit::kHitMiss) != 0;
+    };
+    if (missed(primary.target) || missed(second)) return primary;
+    const auto away = [](const protocol::emit::HitTarget& target, double x, double y, double z) {
+        const double dx = target.x_cm - x, dy = target.y_cm - y, dz = target.z_cm - z;
+        return dx * dx + dy * dy + dz * dz;
+    };
+    // Nearest first. The farther actor is the one additional target.
+    if (away(second, from_x, from_y, from_z) < away(primary.target, from_x, from_y, from_z)) {
+        primary.additional_targets.insert(primary.additional_targets.begin(), std::move(primary.target));
+        primary.target = std::move(second);
+    } else {
+        primary.additional_targets.push_back(std::move(second));
+    }
+    return primary;
+}
+
 std::optional<std::array<double, 3>> impact_normal(double x, double y, double z, double to_x, double to_y,
                                                    double to_z) {
     const double dx = to_x - x, dy = to_y - y, dz = to_z - z;

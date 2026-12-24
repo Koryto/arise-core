@@ -635,6 +635,41 @@ NpcCombatPlan read_plan(const std::string& id, const Json& p, const CurveMap& cu
             plan.alert.reset();   // its fight is read as before
         }
     }
+    if (const auto grants = p.find("spawn_grants"); grants != p.end() && grants->is_array()) {
+        try {
+            std::vector<NpcSpawnGrant> read;
+            for (const auto& item : *grants) {
+                require(item.is_object(), "a spawn grant is not an object");
+                NpcSpawnGrant grant;
+                grant.ambusher = flag(item, "ambusher", false);
+                if (const auto level = item.find("min_level"); level != item.end() && !level->is_null())
+                    grant.min_level = static_cast<int>(number_or(item, "min_level", 0, 1000, 0));
+                const auto rolls = item.find("rolls");
+                require(rolls != item.end() && rolls->is_array() && !rolls->empty(), "a spawn grant without rolls");
+                for (const auto& r : *rolls) {
+                    require(r.is_object(), "a spawn roll is not an object");
+                    NpcSpawnRoll roll;
+                    roll.effect_id = hex_id(r, "effect_id");
+                    roll.stacks = static_cast<uint32_t>(number_or(r, "stacks", 1, 1000, 1));
+                    require(r.contains("p") && r["p"].is_number(), "a spawn roll without a chance");
+                    roll.chance = number_or(r, "p", 0, 1, 0);
+                    require(roll.effect_id != 0, "a spawn roll without an effect");
+                    grant.rolls.push_back(std::move(roll));
+                }
+                if (const auto follow = item.find("follow_on"); follow != item.end() && follow->is_object()) {
+                    grant.follow_effect = hex_id(*follow, "effect_id");
+                    grant.follow_needs = hex_id(*follow, "needs_effect_id");
+                    grant.follow_unless = hex_id(*follow, "unless_effect_id");
+                    require(grant.follow_effect && grant.follow_needs && grant.follow_unless,
+                            "a spawn grant's follow-on is not whole");
+                }
+                read.push_back(std::move(grant));
+            }
+            plan.spawn_grants = std::move(read);
+        } catch (const std::exception&) {
+            plan.spawn_grants.clear();   // its fight is read as before
+        }
+    }
     if (const auto dropped = p.find("dropped"); dropped != p.end() && dropped->is_array()) {
         plan.dropped = dropped->size();
         for (const auto& item : *dropped) {
